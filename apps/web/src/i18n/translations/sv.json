@@ -23602,5 +23602,15 @@
   "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
   "1c62629150f90c20": "Alla repon som ägaren har",
   "d474542c17ada902": "Lägg till åsidosättning",
-  "f6bed254558d0a81": "Öppna i standardappen"
+  "f6bed254558d0a81": "Öppna i standardappen",
+  "6955b66b683ff658": "Miljön är inte ansluten eller så är filåtkomst inte tillgänglig.",
+  "0b61ac0e9a133ec6": "Arbetsytan är inte tillgänglig.",
+  "b05609ecccc741a3": "Miljön returnerade en ogiltig webbläsar-URL.",
+  "0b5879f94ee938c7": "Filåtkomst är inte tillgänglig.",
+  "cc334332cc592a1c": "T3-webbläsaren är inte tillgänglig.",
+  "a1c951049d70dba4": "Tillåt popup-fönster för att öppna filen i en webbläsarflik.",
+  "caa882013d5c310c": "Det går inte att öppna webbläsaren.",
+  "a48c8528b766e76b": "Det går inte att kopiera webbläsar-URL:en",
+  "ea045e28d76d1324": "Det går inte att öppna HTML-filen",
+  "f63210b3d85a8a46": "Öppna i T3-webbläsaren"
 }

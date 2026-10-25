@@ -205,6 +205,7 @@ import {
 import { textDirection } from "~/textDirection";
 import { useOpenLink } from "../browser/useOpenLink";
 import { loopbackWebPort, useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
+import { isHtmlFile, useBrowserFileActions } from "../browser/useBrowserFileActions";
 import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import { isPreviewAvailableFor } from "../browser/previewRuntime";
 import { isPreviewSupportedInRuntime } from "../previewStateStore";
@@ -834,6 +835,7 @@ function useChatMarkdownState(
   const canUseShellActions =
     canOperateHost &&
     canUseMarkdownFileShellActions(environmentId, remoteOpen.state.mode, remoteOpen.isResolved);
+  const browserFiles = useBrowserFileActions(environmentId, cwd, threadRef);
   const openMarkdownMedia = (
     source: string,
     resolveFilePath?: () => Promise<string>,
@@ -1362,6 +1364,16 @@ function useChatMarkdownState(
         onOpenInDefaultApp={
           canUseShellActions && revealInFileManagerLabel !== undefined
             ? async () => revealFileInFileManager((await resolveHostPath()).absolutePath, false)
+            : undefined
+        }
+        onOpenExternalBrowser={
+          isHtmlFile(fileLinkMeta.filePath) && browserFiles.canOpen
+            ? () => void browserFiles.activate(fileLinkMeta.filePath, "external")
+            : undefined
+        }
+        onCopyBrowserUrl={
+          isHtmlFile(fileLinkMeta.filePath) && browserFiles.canOpen
+            ? () => void browserFiles.activate(fileLinkMeta.filePath, "copy")
             : undefined
         }
         onOpenInBrowser={
