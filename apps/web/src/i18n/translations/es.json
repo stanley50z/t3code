@@ -23308,5 +23308,15 @@
   "fd57ce952a2aa416": "opcional",
   "22061727f95c9104": "Script de control",
   "b751a2090c6d9411": "Se ejecuta antes de cada ejecución programada. El agente solo empieza si termina con 0.",
-  "f6bed254558d0a81": "Abrir en la aplicación predeterminada"
+  "f6bed254558d0a81": "Abrir en la aplicación predeterminada",
+  "6955b66b683ff658": "El entorno no está conectado o el acceso a archivos no está disponible.",
+  "0b61ac0e9a133ec6": "El espacio de trabajo no está disponible.",
+  "b05609ecccc741a3": "El entorno devolvió una URL de navegador no válida.",
+  "0b5879f94ee938c7": "El acceso a archivos no está disponible.",
+  "cc334332cc592a1c": "El navegador de T3 no está disponible.",
+  "a1c951049d70dba4": "Permite las ventanas emergentes para abrir este archivo en una pestaña del navegador.",
+  "caa882013d5c310c": "No se puede abrir el navegador.",
+  "a48c8528b766e76b": "No se puede copiar la URL del navegador",
+  "ea045e28d76d1324": "No se puede abrir el archivo HTML",
+  "f63210b3d85a8a46": "Abrir en el navegador de T3"
 }

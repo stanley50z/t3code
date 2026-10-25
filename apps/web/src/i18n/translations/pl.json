@@ -24948,5 +24948,15 @@
   "fd57ce952a2aa416": "opcjonalnie",
   "22061727f95c9104": "Skrypt warunku",
   "b751a2090c6d9411": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
-  "f6bed254558d0a81": "Otwórz w domyślnej aplikacji"
+  "f6bed254558d0a81": "Otwórz w domyślnej aplikacji",
+  "6955b66b683ff658": "Środowisko nie jest połączone lub dostęp do plików jest niedostępny.",
+  "0b61ac0e9a133ec6": "Workspace jest niedostępny.",
+  "b05609ecccc741a3": "Środowisko zwróciło nieprawidłowy adres URL przeglądarki.",
+  "0b5879f94ee938c7": "Dostęp do plików jest niedostępny.",
+  "cc334332cc592a1c": "Przeglądarka T3 jest niedostępna.",
+  "a1c951049d70dba4": "Zezwól na wyskakujące okienka, aby otworzyć ten plik w karcie przeglądarki.",
+  "caa882013d5c310c": "Nie można otworzyć przeglądarki.",
+  "a48c8528b766e76b": "Nie można skopiować adresu URL przeglądarki",
+  "ea045e28d76d1324": "Nie można otworzyć pliku HTML",
+  "f63210b3d85a8a46": "Otwórz w przeglądarce T3"
 }

@@ -23378,5 +23378,15 @@
   "fd57ce952a2aa416": "optional",
   "22061727f95c9104": "Gate-Skript",
   "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
-  "f6bed254558d0a81": "In Standard-App öffnen"
+  "f6bed254558d0a81": "In Standard-App öffnen",
+  "6955b66b683ff658": "Die Umgebung ist nicht verbunden oder der Dateizugriff ist nicht verfügbar.",
+  "0b61ac0e9a133ec6": "Arbeitsbereich ist nicht verfügbar.",
+  "b05609ecccc741a3": "Die Umgebung hat eine ungültige Browser-URL zurückgegeben.",
+  "0b5879f94ee938c7": "Dateizugriff ist nicht verfügbar.",
+  "cc334332cc592a1c": "Der T3-Browser ist nicht verfügbar.",
+  "a1c951049d70dba4": "Erlaube Pop-ups, um diese Datei in einem Browser-Tab zu öffnen.",
+  "caa882013d5c310c": "Browser kann nicht geöffnet werden.",
+  "a48c8528b766e76b": "Browser-URL kann nicht kopiert werden",
+  "ea045e28d76d1324": "HTML-Datei kann nicht geöffnet werden",
+  "f63210b3d85a8a46": "Im T3-Browser öffnen"
 }

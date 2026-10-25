@@ -23008,5 +23008,15 @@
   "fd57ce952a2aa416": "optional",
   "22061727f95c9104": "Gate script",
   "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
-  "f6bed254558d0a81": "Open in default app"
+  "f6bed254558d0a81": "Open in default app",
+  "6955b66b683ff658": "Environment is not connected or file access is unavailable.",
+  "0b61ac0e9a133ec6": "Workspace is unavailable.",
+  "b05609ecccc741a3": "The environment returned an invalid browser URL.",
+  "0b5879f94ee938c7": "File access is unavailable.",
+  "cc334332cc592a1c": "The T3 browser is unavailable.",
+  "a1c951049d70dba4": "Allow pop-ups to open this file in a browser tab.",
+  "caa882013d5c310c": "Unable to open browser.",
+  "a48c8528b766e76b": "Unable to copy browser URL",
+  "ea045e28d76d1324": "Unable to open HTML file",
+  "f63210b3d85a8a46": "Open in T3 browser"
 }
