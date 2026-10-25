@@ -63,6 +63,7 @@ interface MarkdownFileLinkProps {
   revealLabel?: string | undefined;
   onDownload?: (() => void) | undefined;
   onCopyFile?: (() => void) | undefined;
+  onOpenInDefaultApp?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   /** A link's own label. When set, it renders as an ordinary text link instead of a chip. */
   children?: ReactNode;
 }
@@ -92,6 +93,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   revealLabel,
   onDownload,
   onCopyFile,
+  onOpenInDefaultApp,
   resolveCopyPaths,
   resolveDragPath,
   children,
@@ -226,6 +228,44 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     })();
   };
 
+  const handleOpenInDefaultApp = () => {
+    if (!onOpenInDefaultApp) {
+      return;
+    }
+    void (async () => {
+      try {
+        const result = await onOpenInDefaultApp();
+        if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
+          return;
+        }
+        reportMarkdownActionFailure(
+          { operation: "open-file-in-default-app", target: targetPath },
+          result.cause,
+        );
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Unable to open file`,
+            description: error instanceof Error ? error.message : gt`An error occurred.`,
+          }),
+        );
+      } catch (cause) {
+        reportMarkdownActionFailure(
+          { operation: "open-file-in-default-app", target: targetPath },
+          cause,
+        );
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Unable to open file`,
+            description: cause instanceof Error ? cause.message : gt`An error occurred.`,
+          }),
+        );
+      }
+    })();
+  };
+
   const handleCopy = (resolveValue: () => Promise<string>, title: string) => {
     const failureTitle =
       title === "Relative path" ? gt`Failed to copy relative path` : gt`Failed to copy full path`;
@@ -277,6 +317,9 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           ...(onOpenInBrowser
             ? ([{ id: "open-in-browser", label: gt`Open in integrated browser` }] as const)
             : []),
+          ...(onOpenInDefaultApp
+            ? ([{ id: "open-in-default-app", label: gt`Open in default app` }] as const)
+            : []),
           ...(onReveal && revealLabel ? ([{ id: "reveal", label: revealLabel }] as const) : []),
           ...(onDownload && !isDirectory
             ? ([
@@ -306,6 +349,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       }
       if (clicked === "open-in-browser") {
         handleOpenInBrowser();
+        return;
+      }
+      if (clicked === "open-in-default-app") {
+        handleOpenInDefaultApp();
         return;
       }
       if (clicked === "reveal") {
@@ -500,6 +547,7 @@ function areMarkdownFileLinkPropsEqual(
     previous.revealLabel === next.revealLabel &&
     previous.onDownload === next.onDownload &&
     previous.onCopyFile === next.onCopyFile &&
+    previous.onOpenInDefaultApp === next.onOpenInDefaultApp &&
     previous.children === next.children
   );
 }
