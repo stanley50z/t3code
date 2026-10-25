@@ -69,3 +69,7 @@ On web and desktop, **Settings → Chat → Screen reader announcements** reads 
 ## Read replies aloud
 
 In **Settings → Voice → Read aloud**, choose a device voice, download a model on the environment or select a paid provider. Cloud voices send reply text through your environment to that provider. Check local model licenses before commercial use. Choose **Read aloud** beside a reply to start or stop, or select text → **Read from here**. For dictation see [Voice input](./voice-input.md).
+
+## HTML file links
+
+On web and desktop, clicking an HTML file in Files or an HTML file link in chat opens it in T3's browser. Ctrl+click (Cmd+click on macOS) opens it in your normal browser instead (a new tab on web). Right-click the file or link to choose a browser or copy its browser URL. A link to a specific line opens the source in the file viewer.
