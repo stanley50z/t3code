@@ -2,7 +2,10 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { splitFilePathPosition } from "@t3tools/shared/fileLinks";
 import { type M, msg } from "gt-react";
 
-import type { MarkdownFileLinkMeta } from "../../markdown-links";
+import {
+  shouldOpenMarkdownFileLinkInBrowserByDefault,
+  type MarkdownFileLinkMeta,
+} from "../../markdown-links";
 import type { RemoteOpenMode } from "../../remoteOpen";
 
 export function canUseMarkdownFileShellActions(
@@ -55,9 +58,14 @@ export function markdownFileCopyMenuItems(
 }
 
 export function shouldUseMarkdownFileBrowserPrimaryAction(input: {
+  iconPath: string;
   canOpenInEditor: boolean;
   canOpenInBrowser: boolean;
   canOpenInPanel: boolean;
 }): boolean {
-  return input.canOpenInBrowser && !input.canOpenInEditor && !input.canOpenInPanel;
+  return (
+    input.canOpenInBrowser &&
+    (shouldOpenMarkdownFileLinkInBrowserByDefault(input.iconPath) ||
+      (!input.canOpenInEditor && !input.canOpenInPanel))
+  );
 }

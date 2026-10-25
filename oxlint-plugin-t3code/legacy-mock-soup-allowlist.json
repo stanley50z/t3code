@@ -187,6 +187,7 @@
   "apps/web/src/browser/browserTargetResolver.test.ts",
   "apps/web/src/browser/browserViewportActions.test.ts",
   "apps/web/src/browser/desktopTabLifetime.test.ts",
+  "apps/web/src/browser/useBrowserFileActions.browser.test.tsx",
   "apps/web/src/browserFaviconStore.test.ts",
   "apps/web/src/browserHistoryStore.test.ts",
   "apps/web/src/cloud/linkEnvironment.test.ts",

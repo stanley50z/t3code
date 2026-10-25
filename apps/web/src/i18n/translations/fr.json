@@ -13053,5 +13053,15 @@
   "7411bdeb7cecff5d": ["Déconnecter tous les autres clients sur ", ["environment"], " ?"],
   "a3ba97233cdeb61c": ["Déconnecter tous les autres clients sur ", ["count"], " environnements ?"],
   "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."],
-  "f6bed254558d0a81": "Ouvrir dans l'application par défaut"
+  "f6bed254558d0a81": "Ouvrir dans l'application par défaut",
+  "6955b66b683ff658": "L'environnement n'est pas connecté ou l'accès aux fichiers n'est pas disponible.",
+  "0b61ac0e9a133ec6": "L'espace de travail n'est pas disponible.",
+  "b05609ecccc741a3": "L'environnement a renvoyé une URL de navigateur non valide.",
+  "0b5879f94ee938c7": "L'accès aux fichiers n'est pas disponible.",
+  "cc334332cc592a1c": "Le navigateur T3 n'est pas disponible.",
+  "a1c951049d70dba4": "Autorisez les fenêtres pop-up pour ouvrir ce fichier dans un onglet du navigateur.",
+  "caa882013d5c310c": "Impossible d'ouvrir le navigateur.",
+  "a48c8528b766e76b": "Impossible de copier l'URL du navigateur",
+  "ea045e28d76d1324": "Impossible d'ouvrir le fichier HTML",
+  "f63210b3d85a8a46": "Ouvrir dans le navigateur T3"
 }
