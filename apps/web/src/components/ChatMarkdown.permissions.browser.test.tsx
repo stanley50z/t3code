@@ -217,7 +217,14 @@ it("removes host actions after revocation while keeping file preview and copying
   using _setup = setup();
   await using screen = await renderMarkdown("[Readme](docs/readme.md)");
   await screen.openContextMenu();
-  expect(offeredActions()).toEqual(["open", "reveal", "download", "copy-relative", "copy-full"]);
+  expect(offeredActions()).toEqual([
+    "open",
+    "open-in-default-app",
+    "reveal",
+    "download",
+    "copy-relative",
+    "copy-full",
+  ]);
   await setAllowed(false);
   state.choose.mockResolvedValue("download");
   await screen.openContextMenu();
@@ -252,6 +259,19 @@ it("copies a file link path over plain http, which has no async clipboard", asyn
     Reflect.deleteProperty(navigator, "clipboard");
     if (original) Object.defineProperty(Navigator.prototype, "clipboard", original);
   }
+});
+
+it("opens a file in the host's default app through the file manager", async () => {
+  using _setup = setup();
+  state.choose.mockResolvedValue("open-in-default-app");
+  await using screen = await renderMarkdown("[Readme](docs/readme.md)");
+  await screen.openContextMenu();
+  await vi.waitFor(() =>
+    expect(state.openEditor).toHaveBeenCalledWith({
+      environmentId: threadRef.environmentId,
+      input: { cwd: "/work/docs/readme.md", editor: "file-manager", reveal: false },
+    }),
+  );
 });
 
 it.each(["link-to-thread"])("rechecks %s after a native context menu returns", async (action) => {
