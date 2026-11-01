@@ -25,10 +25,12 @@ import {
 import { textDirection } from "~/textDirection";
 
 import { ComposerContextActionsContext } from "../composerContextActions";
+import { useClientSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { assistantCitationCommentChanged } from "./assistantCitationCommentDismissal";
 import { ComposerDictationLevel } from "./ComposerSpeechButton";
+import { quickPhraseSuffix } from "./QuickPhrases.logic";
 
 /** Lets the popover settle the editor's draft when the popover itself is dismissed. */
 export type AssistantCitationCommentEditorHandle = {
@@ -141,6 +143,7 @@ export function AssistantCitationCommentEditor({
     cancelDictation: () => speech.cancel(),
     confirmDiscard,
   }));
+  const quickPhrases = useClientSettings((settings) => settings.citationQuickPhrases);
   const commentTooLong = comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH;
   const submitDisabled = speech.preparing || (commentTooLong && !speech.blocksSubmission);
   const saveShortcut = "↵";
@@ -151,6 +154,12 @@ export function AssistantCitationCommentEditor({
       if (mountedRef.current && text.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) {
         onSubmit(text);
       }
+    });
+  };
+  const submitPhrase = (phrase: string) => {
+    speech.submitAfterDictation((text) => {
+      const next = text + quickPhraseSuffix(text, phrase);
+      if (next.length <= ASSISTANT_CITATION_MAX_COMMENT_LENGTH) onSubmit(next);
     });
   };
   const submitAndSend = () => {
@@ -228,7 +237,25 @@ export function AssistantCitationCommentEditor({
           <p role="status" className="me-auto text-xs text-muted-foreground">
             <T>Discard your comment?</T>
           </p>
-        ) : null}
+        ) : (
+          <>
+            {quickPhrases.map((phrase) => (
+              <Button
+                key={phrase}
+                variant="outline"
+                size="xs"
+                className="max-w-40"
+                title={phrase}
+                disabled={speech.preparing || commentTooLong}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => submitPhrase(phrase)}
+              >
+                <span className="truncate">{phrase}</span>
+              </Button>
+            ))}
+            <span className="flex-1" />
+          </>
+        )}
         {speech.draftHadText &&
         (speech.state.phase === "recording" || speech.state.phase === "transcribing") ? (
           <ComposerDictationLevel

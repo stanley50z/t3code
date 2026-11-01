@@ -461,6 +461,11 @@ const SavedTelemetryTier = Schema.Unknown.pipe(
   Schema.withDecodingDefault(Effect.succeed(DEFAULT_TELEMETRY_TIER)),
 );
 
+// Composer phrases send on click; citation phrases save as a quote's comment.
+export const QuickPhrases = Schema.Array(Schema.String);
+const DEFAULT_COMPOSER_QUICK_PHRASES: ReadonlyArray<string> = ["yes, continue"];
+const DEFAULT_CITATION_QUICK_PHRASES: ReadonlyArray<string> = ["yes", "no", "explain"];
+
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -704,6 +709,12 @@ export const ClientSettingsSchema = Schema.Struct({
   telemetryTier: SavedTelemetryTier,
   /** When the user made the choice, so a newer choice on a host is not lowered by an older one. */
   telemetryTierUpdatedAt: Schema.optionalKey(IsoDateTime),
+  composerQuickPhrases: QuickPhrases.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPOSER_QUICK_PHRASES)),
+  ),
+  citationQuickPhrases: QuickPhrases.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_CITATION_QUICK_PHRASES)),
+  ),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
