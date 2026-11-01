@@ -24959,5 +24959,13 @@
   "a48c8528b766e76b": "Nie można skopiować adresu URL przeglądarki",
   "ea045e28d76d1324": "Nie można otworzyć pliku HTML",
   "f63210b3d85a8a46": "Otwórz w przeglądarce T3",
-  "a60c0e6c4f585fe0": "Importuj z t3.json"
+  "a60c0e6c4f585fe0": "Importuj z t3.json",
+  "db9af0e5e561e7cd": "Szybkie frazy",
+  "4f8393e47ed6e1ae": "Szybkie frazy cytatu",
+  "26a4498c6eef0f33": "Przyciski nad Composerem, które wysyłają frazę jednym kliknięciem. Jedna fraza w wierszu.",
+  "6ad51d7d1bd36d25": "Przywróć domyślne szybkie frazy",
+  "e496c81294b611c5": "Przyciski w polu komentarza odpowiedzi z cytatem, które zapisują frazę jako komentarz. Jedna fraza w wierszu.",
+  "eae0fe092fb8f1ed": "Przywróć domyślne szybkie frazy cytatu",
+  "0981a77d71d6728b": "przyciski jedno kliknięcie wyślij gotowa odpowiedź szablon prompt fragment composer",
+  "01530b5dd009eb88": "cytat odpowiedź z cytatem komentarz przyciski jedno kliknięcie gotowa szablon"
 }

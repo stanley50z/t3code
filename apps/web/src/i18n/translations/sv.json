@@ -23160,5 +23160,13 @@
   "a48c8528b766e76b": "Det går inte att kopiera webbläsar-URL:en",
   "ea045e28d76d1324": "Det går inte att öppna HTML-filen",
   "f63210b3d85a8a46": "Öppna i T3-webbläsaren",
-  "a60c0e6c4f585fe0": "Importera från t3.json"
+  "a60c0e6c4f585fe0": "Importera från t3.json",
+  "db9af0e5e561e7cd": "Snabbfraser",
+  "4f8393e47ed6e1ae": "Snabbfraser för citat",
+  "26a4498c6eef0f33": "Knappar ovanför inmatningsfältet som skickar en fras med ett klick. En fras per rad.",
+  "6ad51d7d1bd36d25": "Återställ snabbfraser till standard",
+  "e496c81294b611c5": "Knappar i kommentarsrutan för ett citerat svar som sparar frasen som kommentar. En fras per rad.",
+  "eae0fe092fb8f1ed": "Återställ snabbfraser för citat till standard",
+  "0981a77d71d6728b": "knappar ett klick skicka färdigt svar förval prompt textsnutt inmatning buttons",
+  "01530b5dd009eb88": "citat svar kommentar knappar ett klick färdig förval citation quote"
 }

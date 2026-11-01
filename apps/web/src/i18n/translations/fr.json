@@ -23426,5 +23426,13 @@
   "a48c8528b766e76b": "Impossible de copier l'URL du navigateur",
   "ea045e28d76d1324": "Impossible d'ouvrir le fichier HTML",
   "f63210b3d85a8a46": "Ouvrir dans le navigateur T3",
-  "a60c0e6c4f585fe0": "Importer depuis t3.json"
+  "a60c0e6c4f585fe0": "Importer depuis t3.json",
+  "db9af0e5e561e7cd": "Phrases rapides",
+  "4f8393e47ed6e1ae": "Phrases rapides pour les citations",
+  "26a4498c6eef0f33": "Boutons au-dessus de la zone de saisie qui envoient une phrase en un clic. Une phrase par ligne.",
+  "6ad51d7d1bd36d25": "Réinitialiser les phrases rapides par défaut",
+  "e496c81294b611c5": "Boutons dans la zone de commentaire d'une réponse citée qui enregistrent la phrase comme commentaire. Une phrase par ligne.",
+  "eae0fe092fb8f1ed": "Réinitialiser les phrases rapides pour les citations par défaut",
+  "0981a77d71d6728b": "boutons un clic envoyer réponse prédéfinie modèle prompt extrait saisie buttons",
+  "01530b5dd009eb88": "citation réponse commentaire boutons un clic prédéfini modèle quote"
 }
