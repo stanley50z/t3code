@@ -22151,5 +22151,13 @@
   "ea045e28d76d1324": "Unable to open HTML file",
   "59cd571af059f811": "Copy browser URL",
   "f63210b3d85a8a46": "Open in T3 browser",
-  "a60c0e6c4f585fe0": "Import from t3.json"
+  "a60c0e6c4f585fe0": "Import from t3.json",
+  "db9af0e5e561e7cd": "Quick phrases",
+  "4f8393e47ed6e1ae": "Quote quick phrases",
+  "26a4498c6eef0f33": "Buttons above the composer that send a phrase in one click. One phrase per line.",
+  "6ad51d7d1bd36d25": "Reset quick phrases to default",
+  "e496c81294b611c5": "Buttons in the comment box of a quoted reply that save the phrase as its comment. One phrase per line.",
+  "eae0fe092fb8f1ed": "Reset quote quick phrases to default",
+  "0981a77d71d6728b": "buttons one click send canned reply preset prompt snippet composer",
+  "01530b5dd009eb88": "citation quote reply comment buttons one click canned preset"
 }
