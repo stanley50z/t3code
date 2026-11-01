@@ -303,6 +303,8 @@ import {
   ComposerPrimaryActions,
   type ComposerStopHandle,
 } from "./ComposerPrimaryActions";
+import { ComposerQuickPhrases } from "./ComposerQuickPhrases";
+import { quickPhraseSuffix } from "./QuickPhrases.logic";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
@@ -3804,6 +3806,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   };
   const insertComposerTextStable = useStableCallback(insertComposerText);
+  const sendQuickPhrase = (phrase: string) => {
+    if (insertComposerText(quickPhraseSuffix(promptRef.current, phrase), "end")) submitComposer();
+  };
+  const sendQuickPhraseStable = useStableCallback(sendQuickPhrase);
+  // A send during an approval or question would answer it, so the row hides then.
+  const showQuickPhrases =
+    settings.composerQuickPhrases.length > 0 &&
+    routeKind === "server" &&
+    canOperateThread &&
+    pendingApprovals.length === 0 &&
+    pendingUserInputs.length === 0;
 
   const insertAttachmentReferences = (
     references: ReadonlyArray<ComposerContextReference>,
@@ -5237,6 +5250,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         // Zero height, so the composer and its banners keep their place under the floating meter.
         <div className="relative">{dictationPill}</div>
       )}
+      {showQuickPhrases ? (
+        <ComposerQuickPhrases
+          phrases={settings.composerQuickPhrases}
+          disabled={isSendDisabled || noProviderAvailable}
+          onSend={sendQuickPhraseStable}
+        />
+      ) : null}
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
