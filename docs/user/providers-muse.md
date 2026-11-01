@@ -15,7 +15,7 @@ Run [Muse Code](https://dev.meta.ai/docs/muse-code) on your T3 Code server. Muse
 
 ## Models, permissions, and limitations
 
-- **Usage limits**: **Usage → Limits** shows your Meta subscription's session and weekly windows. T3 Code checks them on provider status refresh (Muse 1.4.13 or newer, without sending a message) and after each reply; a failed refresh shows a warning and keeps the last reported limits. The same Meta account counts once across hosts when Muse reports the same email; display-label-only connections count separately. API-key instances show no limits.
+- **Usage limits**: **Usage → Limits** shows your Meta subscription's session and weekly windows. T3 Code checks them on provider status refresh (Muse 1.4.13 or newer, without sending a message) and after each reply; a failed refresh shows a warning and keeps the last reported limits for the same account, even after a restart. The same Meta account counts once across hosts when Muse reports the same email; display-label-only connections count separately. API-key instances show no limits.
 - **Models**: Reported by Muse on the host (refresh provider status after config changes). If a listed model fails with an access error, pick another or add an allowed ID under **Custom models**.
 - **Permission modes**: Supports **Supervised** and **Full access** only (**Auto** and **Auto-accept edits** are unavailable).
 - **Skills**: Muse skills appear in the composer's `$` menu (manage them with `muse skills` on the host; changes can take up to five minutes to show, see [Commands and skills](./composer.md#commands-and-skills)). A picked skill is sent to Muse as text, so Muse loads it only if the model may invoke that skill.
