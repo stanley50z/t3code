@@ -36,6 +36,10 @@ import { AssistantSelectionMenu } from "./AssistantSelectionMenu";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 
+/**
+ * Floats over selected assistant text in a timeline viewport. Quote quick phrases cite the
+ * selection with the phrase as its comment; Cite opens the comment box (`onCite` with an anchor).
+ */
 export function AssistantSelectionToolbar({
   viewport,
   isWorking,
@@ -48,7 +52,7 @@ export function AssistantSelectionToolbar({
   viewport: HTMLElement | null;
   isWorking: boolean;
   threadRef: ScopedThreadRef;
-  onCite?: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor) => boolean;
+  onCite?: (citation: AssistantCitation, sourceAnchor?: AssistantCitationSourceAnchor) => boolean;
   getShortcutContext?: ((target?: EventTarget | null) => ShortcutMatchContext) | undefined;
   /** Starts a side chat whose unsent draft cites the selection; false keeps the selection. */
   onAskInSideChat?: (citation: AssistantCitation) => boolean;
@@ -250,6 +254,11 @@ export function AssistantSelectionToolbar({
     dismiss();
     return true;
   };
+  const citePhrase = (comment: string) => {
+    if (tooLong || !onCite?.({ ...selection.citation, comment })) return;
+    view.getSelection()?.removeAllRanges();
+    dismiss();
+  };
   const askInSideChat = () => {
     if (tooLong || !onAskInSideChat?.(selection.citation)) return;
     view.getSelection()?.removeAllRanges();
@@ -272,6 +281,7 @@ export function AssistantSelectionToolbar({
       onCite={onCite && cite}
       onAskInSideChat={onAskInSideChat && askInSideChat}
       onRead={readable ? read : undefined}
+      onCitePhrase={onCite && citePhrase}
       dismiss={dismiss}
     />,
     portalContainer ?? document.body,
