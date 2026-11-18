@@ -22156,8 +22156,9 @@
   "4f8393e47ed6e1ae": "Quote quick phrases",
   "26a4498c6eef0f33": "Buttons above the composer that send a phrase in one click. One phrase per line.",
   "6ad51d7d1bd36d25": "Reset quick phrases to default",
-  "e496c81294b611c5": "Buttons in the comment box of a quoted reply that save the phrase as its comment. One phrase per line.",
   "eae0fe092fb8f1ed": "Reset quote quick phrases to default",
   "0981a77d71d6728b": "buttons one click send canned reply preset prompt snippet composer",
-  "01530b5dd009eb88": "citation quote reply comment buttons one click canned preset"
+  "d1fa1270f0f2dcb5": "Selected text actions",
+  "fc79436eee4854dd": "Buttons shown on selected assistant text that quote it with the phrase as its comment. One phrase per line.",
+  "77f24ffc1a81d099": "citation quote reply comment selection buttons one click canned preset"
 }
