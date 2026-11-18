@@ -468,9 +468,14 @@ export interface ChatComposerHandle {
     clipboardData: DataTransfer,
     options: { bypassAutoAttachment: boolean; trusted: boolean },
   ) => boolean;
+  /**
+   * Without a source anchor the citation goes in as-is, skipping the comment box. `send` then
+   * sends the composer as the Send button would. Returns whether the citation went in.
+   */
   citeAssistantText: (
     citation: AssistantCitation,
     sourceAnchor?: AssistantCitationSourceAnchor,
+    send?: boolean,
   ) => boolean;
   replyToResponse: (response: ResponseContextRecord) => boolean;
   openModelPicker: () => void;
@@ -4704,15 +4709,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return insertComposerTextAtEndStable(paste.text, { clipboardPaste: paste });
       },
-      citeAssistantText: (citation, sourceAnchor) =>
-        insertComposerTextStable(
+      citeAssistantText: (citation, sourceAnchor, send) => {
+        const inserted = insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
           "cursor",
           {
             ensureLeadingBoundary: true,
             ...(sourceAnchor ? { citationCommentAnchor: sourceAnchor } : {}),
           },
-        ),
+        );
+        if (inserted && send && !sourceAnchor) submitCitationAndSendStable();
+        return inserted;
+      },
       replyToResponse: (response) => {
         // An open question owns the composer, and its answer would not carry the reply.
         if (speechInput.freezesEditor || pendingUserInputs.length > 0 || projectSelectionRequired)

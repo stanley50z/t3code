@@ -6,7 +6,10 @@ import { use, type ComponentPropsWithRef, type MouseEventHandler, type Ref } fro
 import { useClientSettings } from "../../hooks/useSettings";
 import { HiddenThreadContext } from "./backgroundThread";
 
-/** Quote quick phrases (`onCitePhrase`) sit above Cite and quote the selection with the phrase as its comment. */
+/**
+ * Quote quick phrases (`onCitePhrase`) sit above Cite and quote the selection with the phrase as
+ * its comment; Ctrl/Cmd+click also sends.
+ */
 export function AssistantSelectionMenu({
   ref,
   className = "fixed",
@@ -25,7 +28,7 @@ export function AssistantSelectionMenu({
   onCite: MouseEventHandler<HTMLButtonElement> | undefined;
   onAskInSideChat: (() => void) | undefined;
   onRead?: (() => void) | undefined;
-  onCitePhrase?: ((phrase: string) => void) | undefined;
+  onCitePhrase?: ((phrase: string, send: boolean) => void) | undefined;
   dismiss: () => void;
 }) {
   const hiddenThread = use(HiddenThreadContext);
@@ -60,7 +63,7 @@ export function AssistantSelectionMenu({
               className="max-w-40"
               title={phrase}
               disabled={tooLong || phrase.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
-              onClick={() => onCitePhrase(phrase)}
+              onClick={(event) => onCitePhrase(phrase, event.ctrlKey || event.metaKey)}
             >
               <span className="truncate">{phrase}</span>
             </Button>
