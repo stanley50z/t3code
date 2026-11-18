@@ -40,7 +40,8 @@ import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread
 
 /**
  * Floats over selected assistant text in a timeline viewport. Quote quick phrases cite the
- * selection with the phrase as its comment; Cite opens the comment box (`onCite` with an anchor).
+ * selection with the phrase as its comment, and Ctrl/Cmd+click also sends it (`onCite` with
+ * `send`); Cite opens the comment box (`onCite` with an anchor).
  */
 export function AssistantSelectionToolbar({
   viewport,
@@ -54,7 +55,11 @@ export function AssistantSelectionToolbar({
   viewport: HTMLElement | null;
   isWorking: boolean;
   threadRef: ScopedThreadRef;
-  onCite?: (citation: AssistantCitation, sourceAnchor?: AssistantCitationSourceAnchor) => boolean;
+  onCite?: (
+    citation: AssistantCitation,
+    sourceAnchor?: AssistantCitationSourceAnchor,
+    send?: boolean,
+  ) => boolean;
   getShortcutContext?: ((target?: EventTarget | null) => ShortcutMatchContext) | undefined;
   /** Starts a side chat whose unsent draft cites the selection; false keeps the selection. */
   onAskInSideChat?: (citation: AssistantCitation) => boolean;
@@ -273,8 +278,8 @@ export function AssistantSelectionToolbar({
     dismiss();
     return true;
   };
-  const citePhrase = (comment: string) => {
-    if (tooLong || !onCite?.({ ...selection.citation, comment })) return;
+  const citePhrase = (comment: string, send: boolean) => {
+    if (tooLong || !onCite?.({ ...selection.citation, comment }, undefined, send)) return;
     view.getSelection()?.removeAllRanges();
     dismiss();
   };
@@ -318,7 +323,7 @@ export function AssistantSelectionToolbar({
               className="max-w-40"
               title={phrase}
               disabled={tooLong || phrase.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
-              onClick={() => citePhrase(phrase)}
+              onClick={(event) => citePhrase(phrase, event.ctrlKey || event.metaKey)}
             >
               <span className="truncate">{phrase}</span>
             </Button>
