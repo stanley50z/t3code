@@ -1176,10 +1176,20 @@ describe("MessagesTimeline citations", () => {
     await page.getByRole("button", { name: "no", exact: true }).click();
     expect(onCiteAssistantText).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ messageId: MessageId.make("asked"), text, comment: "no" }),
+      undefined,
+      false,
     );
     await expect
       .element(page.getByRole("button", { name: "Cite selection in composer" }))
       .not.toBeInTheDocument();
+
+    await userEvent.tripleClick(screen.getByText(text));
+    await page.getByRole("button", { name: "yes", exact: true }).click({ modifiers: ["Control"] });
+    expect(onCiteAssistantText).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text, comment: "yes" }),
+      undefined,
+      true,
+    );
   });
 
   it("moves focus to the cited response so screen readers follow it", async () => {
