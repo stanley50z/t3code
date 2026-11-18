@@ -62,7 +62,7 @@ When switching providers or resuming a fork without native history, repeat essen
 
 ## Activity log
 
-Expand a step to inspect commands and output or **Open diff**. Under **Settings → Chat → Tool calls in chat** (**Appearance** on mobile), hide successful calls or select **Zen** to hide intermediate messages too. Approvals, questions and errors remain visible.
+Expand a step to inspect commands and output or **Open diff**. Under **Settings → Chat → Tool calls in chat** (**Appearance** on mobile), hide successful calls or select **Zen** to hide intermediate messages too. Approvals, questions, errors and skills the agent loads remain visible. A skill the agent loads on its own shows as a pill on its own line instead of inside the tool summary; on web and desktop, select it to see the skill's description and open its instructions.
 
 On web and desktop, **Settings → Chat → Screen reader announcements** reads progress. **Screen reader window title** exposes thread and project names on shared screens.
 
