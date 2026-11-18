@@ -27,6 +27,8 @@ import {
   collectToolFilePaths,
   fileChangeOperation,
   formatSearchToolLabel,
+  skillUse,
+  type SkillUse,
 } from "@t3tools/shared/toolActivity";
 import { toolOutputIndicatesFailure } from "@t3tools/shared/toolOutput";
 
@@ -407,7 +409,12 @@ function workEntryIndicatesToolFailureFromOutput(
 // their item is unchanged, so these per-entry checks are computed once.
 const entryChecks = new WeakMap<
   WorkLogPresentationEntry,
-  { failure?: boolean; displayFailure?: boolean; action?: ToolGroupAction }
+  {
+    failure?: boolean;
+    displayFailure?: boolean;
+    action?: ToolGroupAction;
+    skillUse?: SkillUse | null;
+  }
 >();
 
 function checksFor(entry: WorkLogPresentationEntry) {
@@ -438,6 +445,17 @@ export function isCommandCompletion(item: OrchestrationV2TurnItem | undefined): 
 
 export function workEntryIsFoldableTrailingActivity(entry: WorkLogPresentationEntry): boolean {
   return entry.toolLifecycleStatus !== "inProgress" && !workEntryDisplayIndicatesToolFailure(entry);
+}
+
+/** Skills this entry loaded; a failed load (an unknown skill, a missing file) stays a tool call. */
+export function workEntrySkillUse(entry: WorkLogPresentationEntry): SkillUse | undefined {
+  const checks = checksFor(entry);
+  checks.skillUse ??=
+    (entry.structuredPayload &&
+      !workEntryDisplayIndicatesToolFailure(entry) &&
+      skillUse(entry.structuredPayload)) ||
+    null;
+  return checks.skillUse ?? undefined;
 }
 
 const HIDEABLE_TOOL_CALL_ITEM_TYPES: ReadonlySet<WorkLogPresentationEntry["itemType"]> = new Set([
