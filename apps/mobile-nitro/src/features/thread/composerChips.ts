@@ -130,6 +130,11 @@ function chipColor(theme: Theme, accent: string): string {
   return color;
 }
 
+/** The tint of a skill chip, for skills shown outside the composer. */
+export function skillChipColor(theme: Theme): string {
+  return chipColor(theme, PRESENTATIONS.skill.accent);
+}
+
 function sizeDetail(
   record: KnownRecord | undefined,
   resolve: MessageResolver,
