@@ -62,6 +62,7 @@ import {
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -132,6 +133,7 @@ import {
 } from "./MessageAttachments.tsx";
 import { SubagentProviderMark, useSubagentProvider, SubagentStatusDot } from "./SubagentMeta.tsx";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation.ts";
+import { skillChipColor } from "./composerChips.ts";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
 import { type WorktreeSetupCardProps, WorktreeSetupFoldChip } from "./WorktreeSetupCard.tsx";
 
@@ -2146,6 +2148,8 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
       return <ActivityGroup row={props.row} entry={entry} />;
     case "sent-message":
       return <SentMessageEntry itemId={entry.itemId} text={entry.text} />;
+    case "skill-use":
+      return <SkillUsePills skills={entry.skills} />;
     case "viewed-images":
       return <ViewedImagesEntry images={entry.images} />;
     case "html-render":
@@ -2155,6 +2159,51 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
     case "mcp-app":
       return <McpAppEntry entry={entry} />;
   }
+}
+
+/** Skills the agent loaded on its own, as apps/mobile's tinted pills. */
+function SkillUsePills(props: {
+  readonly skills: Extract<ThreadFeedEntry, { type: "skill-use" }>["skills"];
+}) {
+  const accent = skillChipColor(useTheme());
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: 6,
+        paddingLeft: 20,
+        paddingRight: 16,
+        paddingBottom: 8,
+      }}
+    >
+      {props.skills.map((skill) => (
+        <View
+          key={skill.name}
+          layout={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+            paddingLeft: 8,
+            paddingRight: 8,
+            paddingTop: 2,
+            paddingBottom: 2,
+            borderWidth: 1,
+          }}
+          style={{
+            background: themeColorWithAlpha(accent, 0.1),
+            borderColor: themeColorWithAlpha(accent, 0.45),
+            cornerRadius: 12,
+          }}
+        >
+          <Icon name="cube" size={12} color={accent} />
+          <Text fontSize={12} color={accent} numberOfLines={1}>
+            {skill.name}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 function SentMessageEntry(props: { readonly itemId: string; readonly text: string }) {
