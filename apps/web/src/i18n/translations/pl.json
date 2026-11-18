@@ -24964,8 +24964,8 @@
   "4f8393e47ed6e1ae": "Szybkie frazy cytatu",
   "26a4498c6eef0f33": "Przyciski nad Composerem, które wysyłają frazę jednym kliknięciem. Jedna fraza w wierszu.",
   "6ad51d7d1bd36d25": "Przywróć domyślne szybkie frazy",
-  "e496c81294b611c5": "Przyciski w polu komentarza odpowiedzi z cytatem, które zapisują frazę jako komentarz. Jedna fraza w wierszu.",
   "eae0fe092fb8f1ed": "Przywróć domyślne szybkie frazy cytatu",
   "0981a77d71d6728b": "przyciski jedno kliknięcie wyślij gotowa odpowiedź szablon prompt fragment composer",
-  "01530b5dd009eb88": "cytat odpowiedź z cytatem komentarz przyciski jedno kliknięcie gotowa szablon"
+  "fc79436eee4854dd": "Przyciski widoczne na zaznaczonym tekście asystenta, które cytują go z frazą jako komentarzem. Jedna fraza w wierszu.",
+  "77f24ffc1a81d099": "cytowanie cytat odpowiedź komentarz zaznaczenie przyciski jedno kliknięcie gotowy szablon"
 }
