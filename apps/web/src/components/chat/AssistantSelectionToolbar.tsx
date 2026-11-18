@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   MessageId,
   type AssistantCitation,
@@ -32,10 +33,15 @@ import {
 } from "~/lib/selectionActions";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { primaryServerKeybindingsAtom } from "~/state/server";
+import { useClientSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 
+/**
+ * Floats over selected assistant text in a timeline viewport. Quote quick phrases cite the
+ * selection with the phrase as its comment; Cite opens the comment box (`onCite` with an anchor).
+ */
 export function AssistantSelectionToolbar({
   viewport,
   isWorking,
@@ -48,7 +54,7 @@ export function AssistantSelectionToolbar({
   viewport: HTMLElement | null;
   isWorking: boolean;
   threadRef: ScopedThreadRef;
-  onCite?: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor) => boolean;
+  onCite?: (citation: AssistantCitation, sourceAnchor?: AssistantCitationSourceAnchor) => boolean;
   getShortcutContext?: ((target?: EventTarget | null) => ShortcutMatchContext) | undefined;
   /** Starts a side chat whose unsent draft cites the selection; false keeps the selection. */
   onAskInSideChat?: (citation: AssistantCitation) => boolean;
@@ -72,6 +78,7 @@ export function AssistantSelectionToolbar({
   const backgroundThread = use(BackgroundThreadContext);
   const hiddenThread = use(HiddenThreadContext);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const quickPhrases = useClientSettings((settings) => settings.citationQuickPhrases);
   const gt = useGT();
   const view = useOwnerWindow();
   const portalContainer = usePortalContainer();
@@ -122,9 +129,13 @@ export function AssistantSelectionToolbar({
     // an earlier position near the right edge would wrap them sooner.
     toolbar.style.left = "0px";
     toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
+    const cite = citeButtonRef.current;
+    const firstAction = toolbar.querySelector("button");
     const position = resolveSelectionToolbarPosition({
       ...selection.placement,
       release: onCite ? (selection.placement.release ?? null) : null,
+      // Quick phrases sit above Cite; Cite is still the action that lands under the cursor.
+      actionTop: cite && firstAction ? cite.offsetTop - firstAction.offsetTop : 0,
       size: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
       viewport,
     });
@@ -262,6 +273,11 @@ export function AssistantSelectionToolbar({
     dismiss();
     return true;
   };
+  const citePhrase = (comment: string) => {
+    if (tooLong || !onCite?.({ ...selection.citation, comment })) return;
+    view.getSelection()?.removeAllRanges();
+    dismiss();
+  };
   const askInSideChat = () => {
     if (tooLong || !onAskInSideChat?.(selection.citation)) return;
     view.getSelection()?.removeAllRanges();
@@ -281,7 +297,7 @@ export function AssistantSelectionToolbar({
       ref={toolbarRef}
       role="toolbar"
       aria-label={gt`Selection actions`}
-      className="fixed z-50 flex flex-wrap gap-0.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+      className="fixed z-50 flex flex-col gap-0.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
       onPointerDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -291,35 +307,63 @@ export function AssistantSelectionToolbar({
         }
       }}
     >
-      {onCite ? (
-        <Button
-          ref={citeButtonRef}
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={tooLong}
-          data-assistant-cite-action={hiddenThread ? undefined : tooLong ? "disabled" : "enabled"}
-          aria-label={tooLong ? gt`Selection is too long to cite` : gt`Cite selection in composer`}
-          onClick={cite}
-        >
-          <QuoteIcon aria-hidden="true" />
-          {tooLong
-            ? gt`Shorten selection`
-            : gt({ context: "verb, button that quotes the selected text" })`Cite`}
-        </Button>
+      {onCite && quickPhrases.length > 0 ? (
+        <div className="flex flex-wrap gap-1">
+          {quickPhrases.map((phrase) => (
+            <Button
+              key={phrase}
+              type="button"
+              size="xs"
+              variant="outline"
+              className="max-w-40"
+              title={phrase}
+              disabled={tooLong || phrase.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
+              onClick={() => citePhrase(phrase)}
+            >
+              <span className="truncate">{phrase}</span>
+            </Button>
+          ))}
+        </div>
       ) : null}
-      {onAskInSideChat ? (
-        <Button type="button" size="sm" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
-          <MessagesSquareIcon aria-hidden="true" />
-          {gt`Ask in side chat`}
-        </Button>
-      ) : null}
-      {readable ? (
-        <Button type="button" size="sm" variant="ghost" onClick={read}>
-          <Volume2Icon aria-hidden="true" />
-          {gt`Read from here`}
-        </Button>
-      ) : null}
+      <div className="flex flex-wrap gap-0.5">
+        {onCite ? (
+          <Button
+            ref={citeButtonRef}
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={tooLong}
+            data-assistant-cite-action={hiddenThread ? undefined : tooLong ? "disabled" : "enabled"}
+            aria-label={
+              tooLong ? gt`Selection is too long to cite` : gt`Cite selection in composer`
+            }
+            onClick={cite}
+          >
+            <QuoteIcon aria-hidden="true" />
+            {tooLong
+              ? gt`Shorten selection`
+              : gt({ context: "verb, button that quotes the selected text" })`Cite`}
+          </Button>
+        ) : null}
+        {onAskInSideChat ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={tooLong}
+            onClick={askInSideChat}
+          >
+            <MessagesSquareIcon aria-hidden="true" />
+            {gt`Ask in side chat`}
+          </Button>
+        ) : null}
+        {readable ? (
+          <Button type="button" size="sm" variant="ghost" onClick={read}>
+            <Volume2Icon aria-hidden="true" />
+            {gt`Read from here`}
+          </Button>
+        ) : null}
+      </div>
     </div>,
     portalContainer ?? document.body,
   );

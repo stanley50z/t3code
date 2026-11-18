@@ -29,10 +29,12 @@ export function resolveSelectionToolbarPosition(
     selection: { top: number; bottom: number };
     anchorLeft: number;
     release?: SelectionPoint | null;
+    /** How far the action that goes under `release` sits below the toolbar's first row. */
+    actionTop?: number;
     size: { width: number; height: number };
   },
 ) {
-  const { bounds, selection, anchorLeft, release, size, viewport } = options;
+  const { bounds, selection, anchorLeft, release, actionTop = 0, size, viewport } = options;
   const minLeft = Math.max(bounds.left, 0) + SELECTION_TOOLBAR_MARGIN;
   const maxLeft = Math.min(bounds.right, viewport.width) - SELECTION_TOOLBAR_MARGIN - size.width;
   const minTop = Math.max(bounds.top, 0) + SELECTION_TOOLBAR_MARGIN;
@@ -42,7 +44,7 @@ export function resolveSelectionToolbarPosition(
     Math.min(release ? release.x - RELEASE_INSET.x : anchorLeft, maxLeft),
   );
   if (release) {
-    const onCursor = release.y - RELEASE_INSET.y;
+    const onCursor = release.y - RELEASE_INSET.y - actionTop;
     if (release.x - RELEASE_INSET.x <= maxLeft && onCursor >= minTop && onCursor <= maxTop) {
       return { x, y: onCursor };
     }
