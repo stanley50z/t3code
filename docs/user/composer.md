@@ -13,7 +13,7 @@ Open a file chip to preview. **Unlock** uses the password on your device. Save a
 
 ## Reference work
 
-- Select reply or plan text and choose **Cite**. On web and desktop, the quick phrase buttons above **Cite** quote the selection with that phrase as its comment in one click; edit them under **Settings → Chat → Quote quick phrases**. Select the quote to add a comment. Change live formatting in **Settings → Chat → Rich text composer**.
+- Select reply or plan text and choose **Cite**. On web and desktop, the quick phrase buttons above **Cite** quote the selection with that phrase as its comment in one click. Ctrl+click (Cmd+click on macOS) a phrase to also send the message. Edit them under **Settings → Chat → Quote quick phrases**. Select the quote to add a comment. Change live formatting in **Settings → Chat → Rich text composer**.
 - Type `@` for a thread, project path or model. A mention leaves the workspace and model unchanged. Agents read referenced threads on demand. Dragging a thread from an unlinked environment attaches a transcript instead.
 - On web and desktop, type `#` and a PR number or search term.
 
