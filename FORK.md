@@ -9,6 +9,8 @@
 - A wanted feature available in an unmerged upstream PR is pulled in as one squashed commit with a `Fork-Upstream-PR: <number>` trailer. When upstream merges that PR, drop the patch during the rebase.
 - A feature with no upstream PR is implemented here, with a `Fork-Tracking:` trailer naming the related upstream issues or discussions.
 - Every patch commit has a `Fork-Verify:` trailer listing the tests that check it.
+- The fork carries the smallest change it can. When merged upstream work does everything a patch does (its own PR, another PR, or the same behavior built another way), drop the patch without asking. When upstream covers only part, keep just the part upstream lacks. Decide coverage by comparing the patch's diff with current upstream `main`, and state the verdict; never leave it to the user.
+- An open upstream PR counts as a swap candidate for an own implementation only if it does everything the patch does. Ignore partial ones.
 
 `git log --format='%h %s%n%(trailers)' upstream/main..sz/main` lists the patches.
 
@@ -16,7 +18,7 @@
 
 Every change to `sz/main` (a rebase, a new or refreshed patch, any fork commit) must finish with the branch pushed to `origin` and a fresh Windows installer built from that source, with a clickable installer link in the final reply. Do it right away without asking. Verify the artifact exists before linking it; a source-only change is incomplete. Installing it stays manual.
 
-A T3 scheduled task (Monday, Wednesday and Friday at 05:00) rebuilds `sz/main` on the latest upstream `main`. It drops patches whose PRs merged, refreshes pulled PRs that gained commits, reports new upstream work related to our own patches, and runs each patch's `Fork-Verify` tests before force-pushing. It then builds the Windows installer as below, logging to `release/desktop-build.log`; installing it stays manual.
+A T3 scheduled task (Monday, Wednesday and Friday at 05:00) rebuilds `sz/main` on the latest upstream `main`. It drops patches that merged upstream work fully covers, refreshes pulled PRs that gained commits, reports open upstream PRs that fully cover our own patches, and runs each patch's `Fork-Verify` tests before force-pushing. It then builds the Windows installer as below, logging to `release/desktop-build.log`; installing it stays manual.
 
 Sync reports link every upstream issue, PR and discussion they mention, and say what each one is about. When an issue or PR is closed, report why: merged, closed by a maintainer (quote the reason), or converted to a discussion (link the discussion and track that instead).
 
