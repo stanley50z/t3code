@@ -53,7 +53,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import * as WslImagePaste from "./WslImagePaste.ts";
-import { makeAltMenuTap } from "./AltMenuTap.ts";
+import { isTypingInPage, makeAltMenuTap } from "./AltMenuTap.ts";
 import { linuxTrayHostAvailable } from "./LinuxTrayHost.ts";
 import { watchMacKeyHold } from "./MacKeyHold.ts";
 import { makeStrayMacMouseMoveCheck } from "./StrayMacMouseMove.ts";
@@ -1134,27 +1134,36 @@ export const make = Effect.gen(function* () {
     // A committed load replaces the page. A link that `will-navigate` cancels does not.
     window.webContents.on("did-navigate", closeThreadPopouts);
     function installWindowInputHandlers(targetWindow: Electron.BrowserWindow) {
+      // The page whose keys completed the tap: the window's page or a focused Browser page.
+      let tapPage = targetWindow.webContents;
       const altMenuTap =
         environment.platform === "darwin"
           ? undefined
           : makeAltMenuTap(() => {
-              if (window.isDestroyed() || targetWindow.isDestroyed()) return;
-              Electron.Menu.getApplicationMenu()?.popup({
-                window: targetWindow,
-                x: 0,
-                y:
-                  environment.platform === "win32"
-                    ? WINDOWS_TITLEBAR_HEIGHT
-                    : WORKSPACE_TOPBAR_HEIGHT,
+              void isTypingInPage(tapPage).then((typing) => {
+                if (typing || window.isDestroyed() || targetWindow.isDestroyed()) return;
+                if (!targetWindow.isFocused()) return;
+                Electron.Menu.getApplicationMenu()?.popup({
+                  window: targetWindow,
+                  x: 0,
+                  y:
+                    environment.platform === "win32"
+                      ? WINDOWS_TITLEBAR_HEIGHT
+                      : WORKSPACE_TOPBAR_HEIGHT,
+                });
               });
             });
+      const onAltMenuKey = (input: Electron.Input, page = targetWindow.webContents) => {
+        tapPage = page;
+        altMenuTap?.onKey(input);
+      };
       if (altMenuTap) {
         targetWindow.on("blur", altMenuTap.reset);
       }
       targetWindow.webContents.on("before-input-event", (event, input) => {
         quitShortcutHandler(event, input);
         if (targetWindow.isDestroyed()) return;
-        altMenuTap?.onKey(input);
+        onAltMenuKey(input);
         // The advertised exit key takes priority over a custom binding while fullscreen.
         if (
           environment.platform !== "darwin" &&
@@ -1199,9 +1208,9 @@ export const make = Effect.gen(function* () {
           window.webContents.send(TRACKPAD_SCROLL_END_CHANNEL);
         }
       });
-      return altMenuTap;
+      return { altMenuTap, onAltMenuKey };
     }
-    const altMenuTap = installWindowInputHandlers(window);
+    const { altMenuTap, onAltMenuKey } = installWindowInputHandlers(window);
     // A focused Browser page receives the keys instead of the app page.
     window.webContents.on("did-attach-webview", (_event, contents) => {
       contents.on("before-input-event", (inputEvent, input) => {
@@ -1211,7 +1220,7 @@ export const make = Effect.gen(function* () {
         }
         quitShortcutHandler(inputEvent, input);
         if (window.isDestroyed()) return;
-        altMenuTap?.onKey(input);
+        onAltMenuKey(input, contents);
       });
       if (altMenuTap) {
         contents.on("input-event", (_inputEvent, input) => {
