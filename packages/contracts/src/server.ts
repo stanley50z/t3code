@@ -1223,6 +1223,12 @@ export const ServerUpdateRefusal = Schema.Struct({
 });
 export type ServerUpdateRefusal = typeof ServerUpdateRefusal.Type;
 
+const newProjectsRootFields = {
+  newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
+  /** The root came from `newProjectsDirectory`, not T3's own projects folder. */
+  newProjectsRootIsCustom: Schema.optionalKey(Schema.Boolean),
+};
+
 export const ServerConfig = Schema.Struct({
   environment: ExecutionEnvironmentDescriptor,
   auth: ServerAuthDescriptor,
@@ -1278,7 +1284,7 @@ export const ServerConfig = Schema.Struct({
   /** `secrets.storePasted` may read the key through a secret provider reference. */
   pastedSecretReferences: Schema.optionalKey(Schema.Boolean),
   scratchWorkspaceRoot: Schema.optionalKey(TrimmedNonEmptyString),
-  newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
+  ...newProjectsRootFields,
   /**
    * The latest stall long enough to notice, sent only for a few minutes after
    * it. A client that reconnects reads it to say why the host stopped
@@ -1424,6 +1430,7 @@ const TelemetryStatusPush = {
 export const ServerConfigSettingsUpdatedPayload = Schema.Struct({
   settings: ServerSettingsFullWire,
   ...TelemetryStatusPush,
+  ...newProjectsRootFields,
 });
 export type ServerConfigSettingsUpdatedPayload = typeof ServerConfigSettingsUpdatedPayload.Type;
 
@@ -1590,7 +1597,11 @@ export type ServerConfigStreamSettingsUpdatedEvent =
 export const ServerConfigStreamSettingsPatchedEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("settingsPatched"),
-  payload: Schema.Struct({ ...ServerSettingsWirePatch.fields, ...TelemetryStatusPush }),
+  payload: Schema.Struct({
+    ...ServerSettingsWirePatch.fields,
+    ...TelemetryStatusPush,
+    ...newProjectsRootFields,
+  }),
 });
 export type ServerConfigStreamSettingsPatchedEvent =
   typeof ServerConfigStreamSettingsPatchedEvent.Type;

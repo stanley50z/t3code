@@ -872,7 +872,10 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
       Layer.effect(
         ManagedProjectFolders.ManagedProjectFolders,
         Effect.map(ManagedProjectFolders.ManagedProjectFolders, (real) =>
-          ManagedProjectFolders.ManagedProjectFolders.of({ ...real, namedProjectsRoot: "/p" }),
+          ManagedProjectFolders.ManagedProjectFolders.of({
+            ...real,
+            resolveNamedProjectsRoot: () => "/p",
+          }),
         ),
       ),
     ),

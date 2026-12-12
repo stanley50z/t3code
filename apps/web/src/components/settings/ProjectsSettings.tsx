@@ -10,6 +10,7 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { NewProjectsSettingsSection } from "./NewProjectsSettings";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { scopeProjectSettingsGroup } from "./ProjectSettingsPanel.logic";
@@ -85,6 +86,7 @@ export function ProjectsSettings() {
                 <ProjectList />
               </SettingsSection>
             ) : null}
+            <NewProjectsSettingsSection />
             <ProjectActionsSettings />
           </div>
         </SettingsPageContainer>

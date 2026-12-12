@@ -285,12 +285,24 @@ export function applyServerConfigProjection(
           ...(telemetry === undefined ? {} : { telemetry }),
           ...(relayTracingAllowed === undefined ? {} : { relayTracingAllowed }),
         });
+        // Older servers omit the root fields, so the snapshot's stay.
+        const newProjectsRoot = event.payload.newProjectsRoot ?? projection.config.newProjectsRoot;
+        const newProjectsRootIsCustom =
+          event.payload.newProjectsRootIsCustom ?? projection.config.newProjectsRootIsCustom;
         return {
           config:
             settings === projection.config.settings &&
-            observability === projection.config.observability
+            observability === projection.config.observability &&
+            newProjectsRoot === projection.config.newProjectsRoot &&
+            newProjectsRootIsCustom === projection.config.newProjectsRootIsCustom
               ? projection.config
-              : { ...projection.config, settings, observability },
+              : {
+                  ...projection.config,
+                  settings,
+                  observability,
+                  ...(newProjectsRoot === undefined ? {} : { newProjectsRoot }),
+                  ...(newProjectsRootIsCustom === undefined ? {} : { newProjectsRootIsCustom }),
+                },
           latestEvent: event,
           source: "live",
         };

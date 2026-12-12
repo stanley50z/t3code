@@ -597,11 +597,14 @@ const withLateConfigDiscovery = <E, R>(
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
           case "settingsUpdatedWithLabel": {
-            const { settings, ...telemetryStatus } = event.event.payload;
+            const { settings, newProjectsRoot, newProjectsRootIsCustom, ...telemetryStatus } =
+              event.event.payload;
             const updated = {
               ...current,
               settings,
               observability: { ...current.observability, ...telemetryStatus },
+              ...(newProjectsRoot === undefined ? {} : { newProjectsRoot }),
+              ...(newProjectsRootIsCustom === undefined ? {} : { newProjectsRootIsCustom }),
             };
             if (event.label === current.environment.label) return [updated, [event.event]];
             // Clients read the environment's label from snapshots, so a rename resends one.
@@ -955,7 +958,12 @@ const withCompactServerConfigStream = (options: {
           ];
         }
         case "settingsUpdated": {
-          const { settings: nextSettings, ...telemetryStatus } = event.payload;
+          const {
+            settings: nextSettings,
+            newProjectsRoot,
+            newProjectsRootIsCustom,
+            ...telemetryStatus
+          } = event.payload;
           if (!options.sparseSettings || lastSentSettings === undefined) {
             return [nextSettings, [event]];
           }
@@ -968,6 +976,14 @@ const withCompactServerConfigStream = (options: {
                 payload: {
                   ...diffServerSettingsWire(lastSentSettings, nextSettings),
                   ...telemetryStatus,
+                  ...(lastSentSettings.newProjectsDirectory !== nextSettings.newProjectsDirectory
+                    ? {
+                        ...(newProjectsRoot === undefined ? {} : { newProjectsRoot }),
+                        ...(newProjectsRootIsCustom === undefined
+                          ? {}
+                          : { newProjectsRootIsCustom }),
+                      }
+                    : {}),
                 },
               },
             ],
@@ -2334,6 +2350,11 @@ export const layerServerConfigWsRpc = (options: {
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const newProjectsRootFields = (settings: { readonly newProjectsDirectory: string }) => {
+        const newProjectsRoot = managedFolders.resolveNamedProjectsRoot(settings);
+        const defaultRoot = managedFolders.resolveNamedProjectsRoot({ newProjectsDirectory: "" });
+        return { newProjectsRoot, newProjectsRootIsCustom: newProjectsRoot !== defaultRoot };
+      };
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const refusedUpdatesRef = yield* ServerSelfUpdate.RefusedUpdates;
@@ -2505,7 +2526,7 @@ export const layerServerConfigWsRpc = (options: {
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
-          newProjectsRoot: managedFolders.namedProjectsRoot,
+          ...newProjectsRootFields(settings),
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };
@@ -2857,6 +2878,7 @@ export const layerServerConfigWsRpc = (options: {
                       settings,
                       settingsClient,
                     ),
+                    ...newProjectsRootFields(settings),
                     ...extra,
                   },
                 })),
