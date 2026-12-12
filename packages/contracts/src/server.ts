@@ -1111,6 +1111,12 @@ export const ServerFeatureFlags = Schema.Struct({
 });
 export type ServerFeatureFlags = typeof ServerFeatureFlags.Type;
 
+const newProjectsRootFields = {
+  newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
+  /** The root came from `newProjectsDirectory`, not T3's own projects folder. */
+  newProjectsRootIsCustom: Schema.optionalKey(Schema.Boolean),
+};
+
 export const ServerConfig = Schema.Struct({
   environment: ExecutionEnvironmentDescriptor,
   auth: ServerAuthDescriptor,
@@ -1162,7 +1168,7 @@ export const ServerConfig = Schema.Struct({
   /** `secrets.storePasted` keeps a key pasted into the composer out of chat. */
   pastedSecretFiles: Schema.optionalKey(Schema.Boolean),
   scratchWorkspaceRoot: Schema.optionalKey(TrimmedNonEmptyString),
-  newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
+  ...newProjectsRootFields,
   /**
    * The latest stall long enough to notice, sent only for a few minutes after
    * it. A client that reconnects reads it to say why the host stopped
@@ -1298,6 +1304,7 @@ export type ServerConfigProviderStatusDeltasPayload =
 
 export const ServerConfigSettingsUpdatedPayload = Schema.Struct({
   settings: ServerSettingsFullWire,
+  ...newProjectsRootFields,
 });
 export type ServerConfigSettingsUpdatedPayload = typeof ServerConfigSettingsUpdatedPayload.Type;
 
@@ -1351,7 +1358,7 @@ export type ServerConfigStreamSettingsUpdatedEvent =
 export const ServerConfigStreamSettingsPatchedEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("settingsPatched"),
-  payload: ServerSettingsWirePatch,
+  payload: Schema.Struct({ ...ServerSettingsWirePatch.fields, ...newProjectsRootFields }),
 });
 export type ServerConfigStreamSettingsPatchedEvent =
   typeof ServerConfigStreamSettingsPatchedEvent.Type;

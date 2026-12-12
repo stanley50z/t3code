@@ -545,7 +545,7 @@ const withLateConfigDiscovery = <E, R>(
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
           case "settingsUpdatedWithLabel": {
-            const updated = { ...current, settings: event.event.payload.settings };
+            const updated = { ...current, ...event.event.payload };
             if (event.label === current.environment.label) return [updated, [event.event]];
             // Clients read the environment's label from snapshots, so a rename resends one.
             const next = {
@@ -897,7 +897,7 @@ const withCompactServerConfigStream = (options: {
           ];
         }
         case "settingsUpdated": {
-          const nextSettings = event.payload.settings;
+          const { settings: nextSettings, ...rootFields } = event.payload;
           if (!options.sparseSettings || lastSentSettings === undefined) {
             return [nextSettings, [event]];
           }
@@ -907,7 +907,12 @@ const withCompactServerConfigStream = (options: {
               {
                 version: 1,
                 type: "settingsPatched",
-                payload: diffServerSettingsWire(lastSentSettings, nextSettings),
+                payload: {
+                  ...diffServerSettingsWire(lastSentSettings, nextSettings),
+                  ...(lastSentSettings.newProjectsDirectory !== nextSettings.newProjectsDirectory
+                    ? rootFields
+                    : {}),
+                },
               },
             ],
           ];
@@ -2263,6 +2268,11 @@ export const layerServerConfigWsRpc = (options: {
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const newProjectsRootFields = (settings: { readonly newProjectsDirectory: string }) => {
+        const newProjectsRoot = managedFolders.resolveNamedProjectsRoot(settings);
+        const defaultRoot = managedFolders.resolveNamedProjectsRoot({ newProjectsDirectory: "" });
+        return { newProjectsRoot, newProjectsRootIsCustom: newProjectsRoot !== defaultRoot };
+      };
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -2432,7 +2442,7 @@ export const layerServerConfigWsRpc = (options: {
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
-          newProjectsRoot: managedFolders.namedProjectsRoot,
+          ...newProjectsRootFields(settings),
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };
@@ -2754,7 +2764,7 @@ export const layerServerConfigWsRpc = (options: {
                 Stream.map((settings) => ({
                   version: 1 as const,
                   type: "settingsUpdated" as const,
-                  payload: { settings },
+                  payload: { settings, ...newProjectsRootFields(settings) },
                 })),
               );
 

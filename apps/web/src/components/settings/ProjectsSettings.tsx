@@ -6,6 +6,7 @@ import { FolderOpenIcon, FolderPlusIcon, LayersIcon } from "lucide-react";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
+import { NewProjectsSettingsSection } from "./NewProjectsSettings";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -80,6 +81,7 @@ export function ProjectsSettings() {
                 <SettingsScopeNotice inline target="project" />
               </SettingsSection>
             ) : null}
+            <NewProjectsSettingsSection />
             <ProjectActionsSettings />
           </div>
         </SettingsPageContainer>

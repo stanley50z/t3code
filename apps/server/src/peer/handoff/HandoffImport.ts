@@ -23,7 +23,7 @@ import * as ServerConfig from "../../config.ts";
 import type * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
 import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
+import { resolveDirectorySetting } from "../../worktreesDirectory.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffScratch from "./HandoffScratch.ts";
 
@@ -171,7 +171,7 @@ const make = Effect.gen(function* () {
       const worktreesSetting = currentSettings.worktreesDirectory;
       const submodules = resolveProjectSettings(currentSettings, input.projectId).settings
         .worktreeSubmodules;
-      const parent = resolveWorktreesDirectory(
+      const parent = resolveDirectorySetting(
         worktreesSetting,
         config.worktreesDir,
         path,

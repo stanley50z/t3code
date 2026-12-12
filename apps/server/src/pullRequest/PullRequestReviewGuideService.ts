@@ -36,7 +36,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
+import { resolveDirectorySetting } from "../worktreesDirectory.ts";
 import { PATCH_RENDER_PREFIX_ARGS } from "../vcs/GitVcsDriverCore.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import { ownPullRequestRepositories, pullRequestSyncKey } from "./pullRequestSyncKey.ts";
@@ -153,7 +153,7 @@ const make = Effect.gen(function* () {
     runId: string,
     worktreesDirectory: string,
   ) {
-    const checkoutParent = resolveWorktreesDirectory(
+    const checkoutParent = resolveDirectorySetting(
       worktreesDirectory,
       config.worktreesDir,
       paths,
