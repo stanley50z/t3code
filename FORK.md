@@ -6,8 +6,8 @@
 
 - When the user proposes a feature or bug fix, first search upstream `pingdotgg/t3code` issues and PRs, open and closed, and report what you find before writing code. The results decide which rule below applies.
 - If the corresponding fix is already merged upstream, fetch and rebase `sz/main` onto the newest `upstream/main`, preserving unrelated fork changes and dropping duplicate patches. Use the merged fix through that rebase instead of implementing or cherry-picking it separately.
-- A wanted feature available in an unmerged upstream PR is pulled in as one squashed commit with a `Fork-Upstream-PR: <number>` trailer. When upstream merges that PR, drop the patch during the rebase.
-- A feature with no upstream PR is implemented here, with a `Fork-Tracking:` trailer naming the related upstream issues or discussions.
+- A wanted feature or fix available in an unmerged upstream PR is pulled in as is, as one squashed commit with a `Fork-Upstream-PR: <number>` trailer, with no own patch alongside it. When upstream merges that PR, drop the patch during the rebase.
+- A feature or fix with no upstream PR is implemented here, with a `Fork-Tracking:` trailer naming the related upstream issues or discussions.
 - Every patch commit has a `Fork-Verify:` trailer listing the tests that check it.
 - The fork carries the smallest change it can. When merged upstream work does everything a patch does (its own PR, another PR, or the same behavior built another way), drop the patch without asking. When upstream covers only part, keep just the part upstream lacks. Decide coverage by comparing the patch's diff with current upstream `main`, and state the verdict; never leave it to the user.
 - An open upstream PR counts as a swap candidate for an own implementation only if it does everything the patch does. Ignore partial ones.
