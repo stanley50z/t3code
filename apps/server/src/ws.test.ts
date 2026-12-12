@@ -485,7 +485,7 @@ const makeLayerConfigSources = () => {
     overrideService(ManagedProjectFolders.ManagedProjectFolders, {
       scratchRoot: Effect.succeedNone,
       settledScratchRoot: Effect.succeedNone,
-      namedProjectsRoot: process.cwd(),
+      resolveNamedProjectsRoot: () => process.cwd(),
     }),
   ).pipe(Layer.provideMerge(platform));
 };
@@ -2012,7 +2012,7 @@ it.effect(
           settledScratchRoot: Deferred.await(finishScratch).pipe(
             Effect.as(Option.some("/t3/scratch")),
           ),
-          namedProjectsRoot: process.cwd(),
+          resolveNamedProjectsRoot: () => process.cwd(),
         }),
       );
       const server = yield* RpcServer.makeNoSerialization(
@@ -4180,7 +4180,7 @@ it.effect(
         _tag: "Request",
         id: RpcMessage.RequestId("update-legacy"),
         tag: WS_METHODS.serverUpdateSettings,
-        payload: { patch: { defaultAutoPull: true } },
+        payload: { patch: { defaultAutoPull: true, newProjectsDirectory: "~" } },
         headers: Headers.empty,
       });
       const legacyReplyValue = yield* takeSettingsUpdateReply(unaryReplies);
@@ -4224,6 +4224,14 @@ it.effect(
         compactSettingsEvent.payload,
       );
       assert.deepEqual(afterFirstPatch, legacySettingsEvent.payload.settings);
+      const decodedPatch = decodeServerConfigEventJson(
+        encodeServerConfigEventJson(compactSettingsEvent),
+      );
+      assert.equal(decodedPatch.type, "settingsPatched");
+      if (decodedPatch.type === "settingsPatched") {
+        assert.equal(decodedPatch.payload.newProjectsRoot, process.cwd());
+        assert.equal(decodedPatch.payload.newProjectsRootIsCustom, false);
+      }
       const afterSecondPatch = applyServerSettingsWirePatch(
         afterFirstPatch,
         compactSettingsEvent2.payload,

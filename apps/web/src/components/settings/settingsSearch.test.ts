@@ -1,10 +1,13 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { mSource, type Msg } from "gt-react";
 
 import {
   filterAvailableSettingsSearchItems,
+  getSettingsSearchTargetAvailability,
   getSettingsSearchTargetScope,
   isSettingsSearchScopeAvailable,
+  movedSettingsPath,
   searchSettings,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
@@ -135,6 +138,8 @@ describe("searchSettings", () => {
       "auto-settle-merged-threads",
       "days-before-auto-settle",
       "linked-environments",
+      "storage-worktrees-location",
+      "new-projects-directory",
       "agent-feedback",
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
@@ -183,5 +188,51 @@ describe("searchSettings", () => {
       expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
       expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
     }
+  });
+
+  it("lists capability settings when one environment serves them and asks for it on landing", () => {
+    const current = {
+      environmentId: EnvironmentId.make("current"),
+      connection: { phase: "connected" as const },
+      serverConfig: { environment: { capabilities: { newProjectsDirectory: true } } },
+    };
+    const older = {
+      environmentId: EnvironmentId.make("older"),
+      connection: { phase: "connected" as const },
+      serverConfig: { environment: { capabilities: {} } },
+    };
+    const mixed = [current, older];
+    const availability = getSettingsSearchTargetAvailability(
+      mixed,
+      { kind: "all", environmentIds: mixed.map((entry) => entry.environmentId) },
+      "newProjectsDirectory",
+    );
+    expect(availability).toEqual({
+      eligibleEnvironmentIds: [current.environmentId],
+      isTargetAvailable: false,
+    });
+    const items = filterAvailableSettingsSearchItems({
+      hasCloudPublicConfig: false,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      canManageLocalBackend: false,
+      isWslSettingsRowVisible: false,
+      hasThreadAutoSettlement: false,
+      hasNewProjectsDirectory: availability.eligibleEnvironmentIds.length > 0,
+    });
+    expect(searchSettings("new projects directory", items)[0]?.id).toBe("new-projects-directory");
+    expect(getSettingsSearchTargetScope("new-projects-directory")?.requiredCapability).toBe(
+      "newProjectsDirectory",
+    );
+  });
+
+  it("redirects moved project settings paths from threads to projects", () => {
+    expect(movedSettingsPath("/settings/threads", "add-project-starts-in")).toBe(
+      "/settings/projects",
+    );
+    expect(movedSettingsPath("/settings/threads", "new-projects")).toBe("/settings/projects");
+    expect(movedSettingsPath("/settings/threads", "")).toBeNull();
+    expect(movedSettingsPath("/settings/threads", "response-streaming")).toBeNull();
+    expect(movedSettingsPath("/settings/threads", "text-generation")).toBeNull();
   });
 });
