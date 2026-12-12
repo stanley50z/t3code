@@ -35,7 +35,7 @@ const dependencies = Layer.mergeAll(
     isNonGitProject: () => Effect.succeed(false),
   }),
   Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-    namedProjectsRoot: "/projects",
+    resolveNamedProjectsRoot: () => "/projects",
     isScratchProject: () => Effect.succeed(false),
   }),
   Layer.mock(ThreadManagementService.ThreadManagementService)({}),

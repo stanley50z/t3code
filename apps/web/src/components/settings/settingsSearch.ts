@@ -51,6 +51,9 @@ export type SettingsSearchScope =
   | "checkout"
   | "connections";
 
+/** Environment capabilities a search result's row needs before it renders. */
+export type SettingsSearchCapability = "worktreesDirectory" | "newProjectsDirectory";
+
 export interface SettingsSearchItem {
   readonly id: string;
   readonly title: string | Msg;
@@ -74,6 +77,7 @@ export interface SettingsSearchItem {
   readonly wslAvailableOnly?: boolean;
   readonly managedTunnelOnly?: boolean;
   readonly peerLinksOnly?: boolean;
+  readonly requiredCapability?: SettingsSearchCapability;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
@@ -91,6 +95,9 @@ export interface SettingsSearchAvailability {
   readonly hasThreadAutoSettlement: boolean;
   readonly managedTunnelActive?: boolean;
   readonly hasPeerLinkHost?: boolean;
+  /** Some connected environment serves the setting. Landing asks for one when the scope lacks it. */
+  readonly hasWorktreesDirectory?: boolean;
+  readonly hasNewProjectsDirectory?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasAgentFeedbackEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
@@ -312,6 +319,7 @@ const SETTINGS_SEARCH_ITEMS = [
       msg({ context: "settings section about creating worktrees" })`Creation`,
       msg("worktree location folder directory path drive external disk"),
     ],
+    requiredCapability: "worktreesDirectory",
   },
   {
     id: "storage-artifacts",
@@ -1004,16 +1012,24 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "new-projects-directory",
+    title: msg("New projects directory"),
+    to: "/settings/projects",
+    scope: "environment-defaults",
+    searchTerms: [msg("new project folder location path repos repositories create default")],
+    requiredCapability: "newProjectsDirectory",
+  },
+  {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
-    to: "/settings/threads",
+    to: "/settings/projects",
     scope: "environment-defaults",
     searchTerms: [msg("New projects"), msg("base directory folder browser path home")],
   },
   {
     id: "ghq-clone-layout",
     title: msg("Clone into host folders"),
-    to: "/settings/threads",
+    to: "/settings/projects",
     scope: "environment-defaults",
     searchTerms: [
       msg("New projects"),
@@ -1727,12 +1743,14 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/appearance",
   "/settings/source-control",
   "/settings/connections",
+  "/settings/threads",
   ...RENAMED_SETTINGS_PATHS.keys(),
 ]);
 // Section anchors that moved but are not search results themselves.
 const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
   ["authorized-clients", "/settings/access"],
   ["text-generation", "/settings/threads"],
+  ["new-projects", "/settings/projects"],
   ["about", "/settings/about"],
 ]);
 
@@ -1758,26 +1776,39 @@ export function getSettingsSearchTargetScope(targetId: string) {
         title: item.title,
         scope: item.scope ?? SETTINGS_CATEGORY_SCOPES[item.to],
         ...(item.requiresThreadAutoSettlement ? { requiresThreadAutoSettlement: true } : {}),
+        ...(item.requiredCapability ? { requiredCapability: item.requiredCapability } : {}),
         ...(item.agentFeedbackOnly ? { agentFeedbackOnly: true } : {}),
       }
     : null;
 }
 
-interface AutoSettlementSearchEnvironment {
+interface SearchTargetEnvironment {
   readonly environmentId: EnvironmentId;
   readonly connection: { readonly phase: EnvironmentConnectionPhase };
-  readonly serverConfig: object | null;
+  readonly serverConfig: {
+    readonly environment: {
+      readonly capabilities: { readonly [Capability in SettingsSearchCapability]?: boolean };
+    };
+  } | null;
 }
 
-export function getThreadAutoSettlementSearchAvailability(
-  environments: readonly AutoSettlementSearchEnvironment[],
+/** Connected environments that can show the target, and whether the selected scope is all of them. */
+export function getSettingsSearchTargetAvailability(
+  environments: readonly SearchTargetEnvironment[],
   scope?: Pick<ResolvedSettingsScope, "kind" | "environmentIds">,
+  capability?: SettingsSearchCapability,
 ) {
   const connected = environments.filter(
     (environment) =>
       environment.connection.phase === "connected" && environment.serverConfig !== null,
   );
-  const eligibleEnvironmentIds = connected.map((environment) => environment.environmentId);
+  const eligibleEnvironmentIds = connected
+    .filter(
+      (environment) =>
+        capability === undefined ||
+        environment.serverConfig?.environment.capabilities[capability] === true,
+    )
+    .map((environment) => environment.environmentId);
   const selected = connected.filter((environment) =>
     scope?.environmentIds.includes(environment.environmentId),
   );
@@ -1849,6 +1880,10 @@ export function filterAvailableSettingsSearchItems(
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
+      (item.requiredCapability !== "worktreesDirectory" ||
+        availability.hasWorktreesDirectory === true) &&
+      (item.requiredCapability !== "newProjectsDirectory" ||
+        availability.hasNewProjectsDirectory === true) &&
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&

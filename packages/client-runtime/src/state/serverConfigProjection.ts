@@ -155,16 +155,18 @@ export function expandServerConfigStreamEvent(
             payload: { providers: expandProviderModelCapabilities(providers, profiles) },
           };
     }
-    case "settingsPatched":
-      return currentConfig === undefined
-        ? event
-        : {
-            version: 1,
-            type: "settingsUpdated",
-            payload: {
-              settings: applyServerSettingsWirePatch(currentConfig.settings, event.payload),
-            },
-          };
+    case "settingsPatched": {
+      if (currentConfig === undefined) return event;
+      const { set: _set, reset: _reset, ...rootFields } = event.payload;
+      return {
+        version: 1,
+        type: "settingsUpdated",
+        payload: {
+          settings: applyServerSettingsWirePatch(currentConfig.settings, event.payload),
+          ...rootFields,
+        },
+      };
+    }
     default:
       return event;
   }
@@ -238,11 +240,22 @@ export function applyServerConfigProjection(
     case "settingsUpdated":
       return Option.map(current, (projection) => {
         const settings = reuseUnchanged(projection.config.settings, event.payload.settings);
+        // Older servers omit the root fields, so the snapshot's stay.
+        const newProjectsRoot = event.payload.newProjectsRoot ?? projection.config.newProjectsRoot;
+        const newProjectsRootIsCustom =
+          event.payload.newProjectsRootIsCustom ?? projection.config.newProjectsRootIsCustom;
         return {
           config:
-            settings === projection.config.settings
+            settings === projection.config.settings &&
+            newProjectsRoot === projection.config.newProjectsRoot &&
+            newProjectsRootIsCustom === projection.config.newProjectsRootIsCustom
               ? projection.config
-              : { ...projection.config, settings },
+              : {
+                  ...projection.config,
+                  settings,
+                  ...(newProjectsRoot === undefined ? {} : { newProjectsRoot }),
+                  ...(newProjectsRootIsCustom === undefined ? {} : { newProjectsRootIsCustom }),
+                },
           latestEvent: event,
           source: "live",
         };

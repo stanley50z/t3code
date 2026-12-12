@@ -37,6 +37,28 @@ describe("reuseUnchanged", () => {
   });
 });
 
+describe("applyServerConfigProjection settingsUpdated", () => {
+  it("follows the new-projects root and keeps it when an update omits it", () => {
+    const settings = DEFAULT_SERVER_SETTINGS;
+    const current = Option.some({
+      config: { settings, newProjectsRoot: "/home/me/.t3/projects" } as unknown as ServerConfig,
+      latestEvent: {} as ServerConfigStreamEvent,
+      source: "live" as const,
+    });
+    const moved = applyServerConfigProjection(current, {
+      type: "settingsUpdated",
+      payload: { settings, newProjectsRoot: "/home/me/repos", newProjectsRootIsCustom: true },
+    } as ServerConfigStreamEvent);
+    expect(Option.getOrThrow(moved).config.newProjectsRoot).toBe("/home/me/repos");
+    expect(Option.getOrThrow(moved).config.newProjectsRootIsCustom).toBe(true);
+    const fromOlderServer = applyServerConfigProjection(moved, {
+      type: "settingsUpdated",
+      payload: { settings },
+    } as ServerConfigStreamEvent);
+    expect(Option.getOrThrow(fromOlderServer).config.newProjectsRoot).toBe("/home/me/repos");
+    expect(Option.getOrThrow(fromOlderServer).config.newProjectsRootIsCustom).toBe(true);
+  });
+});
 describe("applyServerConfigProjection provider catalogs", () => {
   const provider = (fields: Record<string, unknown>) =>
     ({
@@ -214,15 +236,22 @@ describe("applyServerConfigProjection compact wire events", () => {
       ...initialSettings,
       defaultAutoPull: true,
       worktreesDirectory: "",
+      newProjectsDirectory: "~",
     };
     const patched = applyServerConfigProjection(initial, {
       version: 1,
       type: "settingsPatched",
-      payload: diffServerSettingsWire(initialSettings, nextSettings),
+      payload: {
+        ...diffServerSettingsWire(initialSettings, nextSettings),
+        newProjectsRoot: "/home/alice",
+        newProjectsRootIsCustom: true,
+      },
     });
     const afterPatch = Option.getOrThrow(patched);
     expect(afterPatch.latestEvent.type).toBe("settingsUpdated");
     expect(afterPatch.config.settings).toEqual(nextSettings);
+    expect(afterPatch.config.newProjectsRoot).toBe("/home/alice");
+    expect(afterPatch.config.newProjectsRootIsCustom).toBe(true);
 
     const overrideRule = compileResolvedKeybindingsConfig([
       { key: "mod+alt+y", command: "terminal.toggle" },
