@@ -18,6 +18,7 @@ import {
   htmlRenderThemeMessage,
   htmlRenderHeightFollower,
   htmlRenderResult,
+  readHtmlRenderAnswer,
   readHtmlRenderContentHeight,
   readHtmlRenderImageRequest,
   readHtmlRenderKeyDown,
@@ -354,6 +355,7 @@ export function HtmlRenderDocument(props: {
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onContentHeight?: (height: number) => void;
   readonly onUnhandledEscape?: () => void;
+  readonly onInsertAnswer?: ((code: string) => void) | undefined;
   /** Keeps the page's scrollIntoView calls from scrolling the host, for frames inline in the chat. */
   readonly containScroll?: boolean | undefined;
   /** Reports fullscreen changes so virtualized rows can stay mounted. */
@@ -478,6 +480,11 @@ export function HtmlRenderDocument(props: {
     }
     const view = frame.ownerDocument.defaultView ?? window;
     if (view.navigator.userActivation?.isActive === false) return;
+    const answer = readHtmlRenderAnswer(event.data);
+    if (answer !== undefined) {
+      props.onInsertAnswer?.(answer);
+      return;
+    }
     const linkRequest = readHtmlRenderLinkRequest(event.data);
     if (linkRequest !== undefined) {
       open(linkRequest.url, linkRequest);

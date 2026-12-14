@@ -11,6 +11,7 @@ import {
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { injectHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
@@ -520,6 +521,68 @@ it("a rejected send leaves the timeline when a new draft was typed meanwhile", a
   await expect.element(page.getByText("Attachment 'sample.png' cannot be sent.")).toBeVisible();
   await expect.element(page.getByText("Failed prompt")).not.toBeInTheDocument();
   expect(editor.element().textContent).toContain("Next draft");
+});
+
+it("HTML choices replace the draft selection, leave a space and undo separately from comments", async () => {
+  await page.viewport(1440, 900);
+  const history = threadWithHistory("html-choices", 1);
+  const reply = history.items[1]!;
+  if (reply.type !== "assistant_message") throw new Error("Expected an assistant reply");
+  const visual = {
+    ...reply,
+    type: "dynamic_tool" as const,
+    toolName: "mcp__t3-code__html_render",
+    input: null,
+    output: { htmlRender: { attachmentId: "html-choices-1", title: "Choices", height: 140 } },
+  };
+  const thread = { ...history, items: [history.items[0]!, visual] };
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  const html = injectHtmlRenderBootstrap(`<!doctype html><html><body>
+    <button data-t3-answer="1.a">1.a <span>First option</span></button>
+    <button data-t3-answer="1.b">1.b <span>Alternative</span></button>
+    <table><tr data-t3-answer="2.b" role="button" tabindex="0"><td>2.b</td><td>Second option</td></tr></table>
+  </body></html>`);
+  const relativeUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(relativeUrl) };
+  using _asset = answerRpc(WS_METHODS.assetsCreateUrl, () =>
+    Effect.succeed({ relativeUrl, expiresAt: Number.MAX_SAFE_INTEGER }),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const editor = page.getByTestId("composer-editor");
+  const frame = page.frameLocator(page.getByTitle("Choices"));
+  await editor.click();
+  await insertText("1.a keep this");
+  await userEvent.keyboard("{Home}{Shift>}{ArrowRight}{ArrowRight}{ArrowRight}{/Shift}");
+  await frame.getByText("Alternative").click();
+  await expect.element(editor).toHaveFocus();
+  await expect.element(editor).toHaveTextContent("1.b keep this");
+  await insertText("please ");
+  await expect.element(editor).toHaveTextContent("1.b please keep this");
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await frame.getByText("First option").click();
+  await expect.element(editor).toHaveFocus();
+  await frame.getByText("Second option").click();
+  await expect.element(editor).toHaveFocus();
+  await insertText("my comment");
+  await expect.element(editor).toHaveTextContent("1.a 2.b my comment");
+  expect(editor.element().textContent).toBe("1.a 2.b my comment");
+  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  await expect.element(editor).toHaveTextContent("1.a 2.b");
+  await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
+  await expect.element(editor).toHaveTextContent("1.a");
+  expect(editor.element().textContent).toBe("1.a ");
+  expect(dispatchedCommands().map((command) => command.type)).not.toContain("message.dispatch");
 });
 
 it("Enter on an empty prompt resumes an interrupted thread", async () => {

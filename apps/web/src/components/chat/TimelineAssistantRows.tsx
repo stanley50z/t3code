@@ -438,6 +438,7 @@ export function HtmlRenderTimelineRow({
         key={row.htmlRender.attachmentId}
         environmentId={ctx.activeThreadEnvironmentId}
         htmlRender={row.htmlRender}
+        onInsertAnswer={ctx.onInsertHtmlAnswer}
         threadRef={ctx.threadRef ?? undefined}
         onFullscreenChange={onFullscreenChange}
       />

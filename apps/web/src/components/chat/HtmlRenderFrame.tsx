@@ -38,6 +38,7 @@ function rememberContentHeight(attachmentId: string, height: number) {
 export function HtmlRenderFrame(props: {
   readonly environmentId: EnvironmentId;
   readonly htmlRender: HtmlRenderReference;
+  readonly onInsertAnswer?: ((code: string) => boolean) | undefined;
   readonly threadRef: ScopedThreadRef | undefined;
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
 }) {
@@ -94,6 +95,7 @@ export function HtmlRenderFrame(props: {
             threadRef={props.threadRef}
             className="block size-full"
             containScroll
+            onInsertAnswer={props.onInsertAnswer}
             onContentHeight={(height) => {
               rememberContentHeight(attachmentId, height);
               setContentHeight(height);
@@ -138,6 +140,7 @@ export function HtmlRenderFrame(props: {
           {expandedSrc !== null ? (
             <HtmlRenderDialog
               src={expandedSrc}
+              onInsertAnswer={props.onInsertAnswer}
               htmlRender={props.htmlRender}
               threadRef={props.threadRef}
               onClose={() => setExpandedSrc(null)}

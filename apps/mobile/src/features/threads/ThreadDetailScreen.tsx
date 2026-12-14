@@ -156,6 +156,7 @@ import { assistantCitationDraftWithinLimit } from "../../lib/composerContext";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import type { ComposerMediaSource } from "../../lib/composerImages";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
+import { htmlAnswerEdit } from "@t3tools/shared/htmlRender";
 import type { AssistantCitation } from "@t3tools/contracts";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
@@ -1637,15 +1638,22 @@ function ThreadDetailBody(
     composerEditorRef.current?.blur();
   };
 
-  const canCiteAssistantText =
+  const canInsertIntoDraft =
     props.composerDraftKey !== null &&
     !isProviderSubagent &&
     !composerSlotHidden &&
     !props.isSavingQueuedEdit &&
     !props.draftMode?.interactionLocked &&
     pendingSendOwnerKey !== props.composerDraftKey;
+  const handleInsertHtmlAnswer = (code: string) => {
+    if (!canInsertIntoDraft || props.composerDraftKey === null) return;
+    const target = captureComposerDraftInsertion(props.composerDraftKey);
+    const { text, end } = htmlAnswerEdit(code, target.end, target.text[target.end]);
+    insertComposerDraftText(props.composerDraftKey, text, { ...target, end });
+    composerEditorRef.current?.focus();
+  };
   const handleCiteAssistantText = (citation: AssistantCitation) => {
-    if (!canCiteAssistantText || props.composerDraftKey === null) return;
+    if (!canInsertIntoDraft || props.composerDraftKey === null) return;
     const target = captureComposerDraftInsertion(props.composerDraftKey);
     const prefix = target.start > 0 && !/\s/.test(target.text[target.start - 1]!) ? " " : "";
     const value = `${prefix}${serializeAssistantCitation(citation)} `;
@@ -1813,7 +1821,8 @@ function ThreadDetailBody(
     onHeaderMaterialVisibilityChange: props.onHeaderMaterialVisibilityChange,
     onIsAtEndChange: setIsAtEnd,
     skills: selectedProviderSkills,
-    onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
+    onCiteAssistantText: canInsertIntoDraft ? handleCiteAssistantText : undefined,
+    onInsertHtmlAnswer: canInsertIntoDraft ? handleInsertHtmlAnswer : undefined,
     onAttachPreviewFile:
       props.canOperateThread &&
       !isProviderSubagent &&

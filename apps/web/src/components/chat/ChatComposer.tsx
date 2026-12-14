@@ -434,6 +434,7 @@ export interface ChatComposerHandle {
   ) => Promise<boolean> | null;
   addDroppedFolders: (folders: File[]) => void;
   hasPendingAttachments: () => boolean;
+  insertHtmlAnswer: (code: string) => boolean;
   insertTextAtEnd: (
     text: string,
     options?: { ensureLeadingBoundary?: boolean; clipboardPaste?: PastedComposerClipboard },
@@ -3134,7 +3135,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onCompactContext();
   };
   const compactThreadContextStable = useStableCallback(compactThreadContext);
-  const expandMobileComposer = () => {
+  const expandMobileComposer = (position: "end" | "cursor" = "end") => {
     if (composerBlurFrameRef.current !== null) {
       window.cancelAnimationFrame(composerBlurFrameRef.current);
       composerBlurFrameRef.current = null;
@@ -3149,7 +3150,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setIsComposerFocused(true);
     mobileComposerExpandFrameRef.current = window.requestAnimationFrame(() => {
       mobileComposerExpandFrameRef.current = null;
-      composerEditorRef.current?.focusAtEnd();
+      if (position === "cursor") composerEditorRef.current?.focus();
+      else composerEditorRef.current?.focusAtEnd();
       mobileComposerExpandReleaseFrameRef.current = window.requestAnimationFrame(() => {
         mobileComposerExpandReleaseFrameRef.current = null;
         mobileComposerExpandInFlightRef.current = false;
@@ -4449,6 +4451,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       hasPendingAttachments: () =>
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
         pendingDraftWork.has(attachmentTargetKey),
+      insertHtmlAnswer: (code) => {
+        if (!canInsertComposerText) return false;
+        const inserted = composerEditorRef.current?.insertHtmlAnswer(code) ?? false;
+        if (inserted && isComposerCollapsedMobile) expandMobileComposerStable("cursor");
+        return inserted;
+      },
       insertTextAtEnd: insertComposerTextAtEndStable,
       pasteTextAtEnd: (clipboardData, options) => {
         if (!canInsertComposerText) return false;
@@ -4724,6 +4732,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setComposerDraftReplyTo,
       insertComposerTextStable,
       insertComposerTextAtEndStable,
+      isComposerCollapsedMobile,
+      expandMobileComposerStable,
       promptRef,
       composerImagesRef,
       composerFilesRef,
@@ -4983,7 +4993,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     prompt.trim() ? "text-foreground" : "text-placeholder",
                   )}
                   onPointerDown={(event) => event.preventDefault()}
-                  onClick={expandMobileComposerStable}
+                  onClick={() => expandMobileComposerStable()}
                   aria-label={gt`Expand composer`}
                 >
                   {prompt.trim() ? (

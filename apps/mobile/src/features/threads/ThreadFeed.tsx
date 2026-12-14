@@ -551,6 +551,7 @@ export interface ThreadFeedProps {
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
+  readonly onInsertHtmlAnswer?: ((code: string) => void) | undefined;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
 }
@@ -2338,6 +2339,7 @@ function renderFeedEntry(
     | "environmentId"
     | "onOpenAgents"
     | "onUseArtifactTemplate"
+    | "onInsertHtmlAnswer"
     | "onCiteAssistantText"
     | "skills"
     | "dispatchingMessageId"
@@ -2515,6 +2517,7 @@ function renderFeedEntry(
         environmentId={props.environmentId}
         threadId={props.threadId}
         render={entry.render}
+        onInsertAnswer={props.onInsertHtmlAnswer}
         frameWidth={props.contentWidth}
         iconColor={iconSubtleColor}
       />
@@ -5328,6 +5331,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onEditPendingMessage: props.onEditPendingMessage,
             onOpenAgents: props.onOpenAgents,
             onUseArtifactTemplate: props.onUseArtifactTemplate,
+            onInsertHtmlAnswer: props.onInsertHtmlAnswer,
             onCiteAssistantText: props.onCiteAssistantText,
             threadId: props.threadId,
             copiedRowId,

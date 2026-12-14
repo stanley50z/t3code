@@ -4,6 +4,7 @@ import {
   htmlRenderFrameHeight,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
+  readHtmlRenderAnswer,
   type HtmlRenderReference,
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
@@ -37,13 +38,15 @@ type Overflow = { readonly x: boolean; readonly y: boolean };
 
 const NO_OVERFLOW: Overflow = { x: false, y: false };
 
-function readOverflowMessage(data: string): Overflow | null {
-  let message: unknown;
+function parseMessage(data: string): unknown {
   try {
-    message = JSON.parse(data);
+    return JSON.parse(data);
   } catch {
     return null;
   }
+}
+
+function readOverflowMessage(message: unknown): Overflow | null {
   return typeof message === "object" &&
     message !== null &&
     "type" in message &&
@@ -73,6 +76,7 @@ function htmlRenderResource(attachmentId: string, title: string) {
 function HtmlRenderFrame(props: {
   readonly uri: string;
   readonly nested: boolean;
+  readonly onInsertAnswer?: ((code: string) => void) | undefined;
   readonly onLoadError?: () => void;
 }) {
   const theme = useHtmlRenderTheme();
@@ -130,7 +134,13 @@ function HtmlRenderFrame(props: {
         onLoadError={() => props.onLoadError?.()}
         onTerminate={restart}
         onMessage={(data) => {
-          const next = props.nested ? readOverflowMessage(data) : null;
+          const message = parseMessage(data);
+          const answer = readHtmlRenderAnswer(message);
+          if (answer !== undefined) {
+            props.onInsertAnswer?.(answer);
+            return;
+          }
+          const next = props.nested ? readOverflowMessage(message) : null;
           if (next !== null) setOverflow(next);
         }}
       />
@@ -158,6 +168,7 @@ export function TimelineHtmlRender(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly render: HtmlRenderReference;
+  readonly onInsertAnswer?: ((code: string) => void) | undefined;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -229,6 +240,7 @@ export function TimelineHtmlRender(props: {
             key={`${uri}:${attempt}`}
             uri={uri}
             nested
+            onInsertAnswer={props.onInsertAnswer}
             onLoadError={handleLoadError}
           />
         ) : failed || asset._tag === "Failure" ? (

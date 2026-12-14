@@ -20,6 +20,7 @@ export function HtmlRenderDialog(props: {
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onClose: () => void;
+  readonly onInsertAnswer?: ((code: string) => boolean) | undefined;
 }) {
   const gt = useGT();
   const { title } = props.htmlRender;
@@ -71,6 +72,9 @@ export function HtmlRenderDialog(props: {
                   className="block size-full outline-none"
                   onContentHeight={setContentHeight}
                   onUnhandledEscape={props.onClose}
+                  onInsertAnswer={(code) => {
+                    if (props.onInsertAnswer?.(code)) props.onClose();
+                  }}
                 />
               </div>
             </div>

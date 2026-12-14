@@ -12,6 +12,7 @@ import {
   SHORTCUTS_METHOD,
   KEY_DOWN_METHOD,
   OPEN_IMAGE_METHOD,
+  INSERT_ANSWER_METHOD,
   THEME_FRAGMENT_KEY,
   CONTAIN_SCROLL_FRAGMENT_KEY,
   FILE_PREVIEW_SCROLL_METHOD,
@@ -292,6 +293,21 @@ export const HTML_RENDER_LAYOUT_GUIDE = [
   "A box that needs its own background gets 16px padding and var(--radius) corners. Give charts fixed pixel heights.",
   "Let content set height; vh or height:100% on html/body is rejected or loops.",
 ].join(" ");
+
+// Include an existing separator in the replacement so the caret lands after exactly one space.
+export function htmlAnswerEdit(code: string, end: number, nextCharacter: string | undefined) {
+  return { text: `${code} `, end: nextCharacter === " " ? end + 1 : end };
+}
+
+// The frame supplies just an option code. The host owns the draft, the cursor and Send.
+export function readHtmlRenderAnswer(data: unknown): string | undefined {
+  if (typeof data !== "object" || data === null) return undefined;
+  const { jsonrpc, method, params } = data as Record<string, unknown>;
+  if (jsonrpc !== "2.0" || method !== INSERT_ANSWER_METHOD) return undefined;
+  if (typeof params !== "object" || params === null) return undefined;
+  const { code } = params as Record<string, unknown>;
+  return typeof code === "string" && /^\d+\.[a-z]$/i.test(code) ? code : undefined;
+}
 
 export const HTML_RENDER_FULLSCREEN_PARAM = "t3-fullscreen";
 
