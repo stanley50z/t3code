@@ -58,6 +58,7 @@ export function HtmlRenderFrame(props: {
   readonly onCite?: ((text: string) => boolean) | undefined;
   readonly environmentId: EnvironmentId;
   readonly htmlRender: HtmlRenderReference;
+  readonly onInsertAnswer?: ((code: string) => boolean) | undefined;
   readonly threadRef: ScopedThreadRef | undefined;
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
 }) {
@@ -117,6 +118,7 @@ export function HtmlRenderFrame(props: {
             className="block size-full"
             containScroll
             awaitingHeight={knownHeight === undefined}
+            onInsertAnswer={props.onInsertAnswer}
             onContentHeight={(displayHeight, measured) => {
               // Older published pages only send a height.
               rememberRenderHeight(
@@ -165,6 +167,7 @@ export function HtmlRenderFrame(props: {
               environmentId={props.environmentId}
               resource={resource}
               src={expandedSrc}
+              onInsertAnswer={props.onInsertAnswer}
               htmlRender={props.htmlRender}
               threadRef={props.threadRef}
               onAskInSideChat={props.onAskInSideChat}

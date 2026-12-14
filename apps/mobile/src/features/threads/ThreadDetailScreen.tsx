@@ -163,12 +163,15 @@ import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
 import type { StatusTone } from "../../components/StatusPill";
 import {
+  captureComposerDraftInsertion,
   getComposerDraftSnapshot,
+  insertComposerDraftText,
   setFreshSessionPending,
   insertComposerCitation,
 } from "../../state/use-composer-drafts";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import type { ComposerMediaSource } from "../../lib/composerImages";
+import { htmlAnswerEdit } from "@t3tools/shared/htmlRender";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -1717,6 +1720,13 @@ function ThreadDetailBody(
     !props.draftMode?.interactionLocked;
   const canCiteAssistantText =
     canCiteInThread && !props.isSavingQueuedEdit && pendingSendOwnerKey !== props.composerDraftKey;
+  const handleInsertHtmlAnswer = useStableCallback((code: string) => {
+    if (!canCiteAssistantText || props.composerDraftKey === null) return;
+    const target = captureComposerDraftInsertion(props.composerDraftKey);
+    const { text, end } = htmlAnswerEdit(code, target.end, target.text[target.end]);
+    insertComposerDraftText(props.composerDraftKey, text, { ...target, end });
+    composerEditorRef.current?.focus();
+  });
   const handleCiteAssistantText = useStableCallback((citation: AssistantCitation) => {
     if (!canCiteAssistantText || props.composerDraftKey === null) return false;
     if (!insertComposerCitation(props.composerDraftKey, citation)) {
@@ -1884,6 +1894,7 @@ function ThreadDetailBody(
     skills: selectedProviderSkills,
     canCiteInThread,
     onCiteAssistantText: canCiteAssistantText ? handleCiteAssistantText : undefined,
+    onInsertHtmlAnswer: canCiteAssistantText ? handleInsertHtmlAnswer : undefined,
     onAttachPreviewFile:
       props.canOperateThread &&
       !isProviderSubagent &&

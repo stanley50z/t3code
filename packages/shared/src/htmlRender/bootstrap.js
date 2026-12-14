@@ -1,3 +1,4 @@
+import { listenForAnswers } from "./insertAnswer.js";
 import { listenForImages } from "./openImage.js";
 import { containedScrollIntoView } from "./scrollIntoView.js";
 import { listenForShortcuts } from "./shortcuts.js";
@@ -124,6 +125,7 @@ if (sheet) {
   const inertLinks = new RegExp(`[#&]${INERT_LINKS_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
   installTheme(sheet);
   listenForLinks(inertLinks);
+  listenForAnswers();
   document.addEventListener(
     "click",
     (event) => {

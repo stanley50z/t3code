@@ -590,6 +590,7 @@ export interface ThreadFeedProps {
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly canCiteInThread?: boolean;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => boolean;
+  readonly onInsertHtmlAnswer?: ((code: string) => void) | undefined;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
 }
 
@@ -2379,6 +2380,7 @@ function renderFeedEntry(
     | "onOpenAgents"
     | "onUseArtifactTemplate"
     | "canCiteInThread"
+    | "onInsertHtmlAnswer"
     | "onCiteAssistantText"
     | "skills"
     | "dispatchingMessageId"
@@ -2561,6 +2563,7 @@ function renderFeedEntry(
         environmentId={props.environmentId}
         threadId={props.threadId}
         render={entry.render}
+        onInsertAnswer={props.onInsertHtmlAnswer}
         frameWidth={props.contentWidth}
         iconColor={iconSubtleColor}
       />
@@ -5501,6 +5504,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onOpenAgents: props.onOpenAgents,
             onUseArtifactTemplate: props.onUseArtifactTemplate,
             canCiteInThread: props.canCiteInThread === true,
+            onInsertHtmlAnswer: props.onInsertHtmlAnswer,
             onCiteAssistantText: props.onCiteAssistantText,
             threadId: props.threadId,
             copiedRowId,

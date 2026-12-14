@@ -68,6 +68,7 @@ import {
 } from "@t3tools/shared/composerTrigger";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
+import { htmlAnswerEdit } from "@t3tools/shared/htmlRender";
 import { trimMessageText } from "@t3tools/shared/model";
 import { msg } from "gt-i18n";
 import * as Cause from "effect/Cause";
@@ -548,7 +549,7 @@ const draftLoaders = new Map<
     readonly editor: RefObject<ComposerEditorHandle | null>;
   }
 >();
-const citationInserters = new Map<string, (citation: AssistantCitation) => boolean>();
+const draftInserters = new Map<string, (value: AssistantCitation | string) => boolean>();
 
 const draftKeyOf = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.threadId}`;
 
@@ -584,11 +585,18 @@ export function queueComposerDraft(
   writeDraft(key, key, text);
 }
 
+/** Insert only while this thread's composer is mounted and can supply its cursor. */
+export function insertComposerAnswer(ref: ScopedThreadRef, code: string): void {
+  const key = draftKeyOf(ref);
+  if (hasQueuedDictationSend(key)) return;
+  draftInserters.get(key)?.(code);
+}
+
 /** Inserts an assistant citation chip into the thread's composer and focuses it. */
 export function insertComposerCitation(ref: ScopedThreadRef, citation: AssistantCitation): boolean {
   const key = draftKeyOf(ref);
   if (hasQueuedDictationSend(key)) return false;
-  const inserter = citationInserters.get(key);
+  const inserter = draftInserters.get(key);
   if (inserter) return inserter(citation);
   const current = readComposerDraft(key).text;
   const prefix = current.length > 0 && !/\s$/.test(current) ? " " : "";
@@ -1668,15 +1676,28 @@ export const Composer = memo(function Composer(props: {
     }
   };
 
-  const insertCitation = (citation: AssistantCitation) => {
+  const insertIntoDraft = (value: AssistantCitation | string) => {
     if (!editable) {
-      void showAlert(m(msg("Could not add quote")), m(msg("Try again in a moment.")));
+      if (typeof value !== "string") {
+        void showAlert(m(msg("Could not add quote")), m(msg("Try again in a moment.")));
+      }
       return false;
     }
     const current = draftRef.current;
     const range = selection.current ?? { start: current.length, end: current.length };
+    if (typeof value === "string") {
+      const { text, end } = htmlAnswerEdit(value, range.end, current[range.end]);
+      const edit = replaceTextSelection({
+        value: current,
+        selection: { start: range.start, end },
+        text,
+      });
+      replaceDraft(edit.value, edit.cursor);
+      editor.current?.focus();
+      return true;
+    }
     const prefix = range.start > 0 && !/\s/.test(current[range.start - 1]!) ? " " : "";
-    const inserted = `${prefix}${serializeAssistantCitation(citation)} `;
+    const inserted = `${prefix}${serializeAssistantCitation(value)} `;
     const next = current.slice(0, range.start) + inserted + current.slice(range.end);
     if (!assistantCitationDraftWithinLimit(next)) {
       void showAlert(
@@ -1693,9 +1714,9 @@ export const Composer = memo(function Composer(props: {
     editor.current?.focus();
     return true;
   };
-  const latestInsertCitation = useRef(insertCitation);
+  const latestInsert = useRef(insertIntoDraft);
   useLayoutEffect(() => {
-    latestInsertCitation.current = insertCitation;
+    latestInsert.current = insertIntoDraft;
   });
 
   // A citation chip opens AssistantCitationSheet; file/thread chips open their target.
@@ -1896,10 +1917,10 @@ export const Composer = memo(function Composer(props: {
       ref={(view) => {
         if (view === null) return;
         draftLoaders.set(composerKey, { draftKey, replace: showDraft, selection, editor });
-        citationInserters.set(composerKey, (citation) => latestInsertCitation.current(citation));
+        draftInserters.set(composerKey, (value) => latestInsert.current(value));
         return () => {
           draftLoaders.delete(composerKey);
-          citationInserters.delete(composerKey);
+          draftInserters.delete(composerKey);
         };
       }}
       layout={outerLayout}

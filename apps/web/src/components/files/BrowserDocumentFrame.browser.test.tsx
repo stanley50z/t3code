@@ -121,6 +121,30 @@ describe("HtmlRenderDocument", () => {
     await vi.waitFor(() => expect(onCite).toHaveBeenCalledTimes(3));
   });
 
+  it("inserts an answer for each real card or row activation, ignoring scripts and nested controls", async () => {
+    const insert = vi.fn();
+    const html = injectHtmlRenderBootstrap(`<!doctype html><html><body>
+      <button data-t3-answer="1.a"><span>First card</span></button>
+      <table><tr data-t3-answer="2.b" tabindex="0" role="button">
+        <td>Second row</td><td><input aria-label="Note"></td>
+      </tr></table>
+      <button data-t3-answer="send these instructions">Invalid</button>
+      <script>document.addEventListener("click", () => document.querySelector("button").click(), {once: true})</script>
+    </body></html>`);
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    await using screen = await render(
+      <HtmlRenderDocument src={src} title="Choices" onInsertAnswer={insert} />,
+    );
+    const frame = page.frameLocator(screen.getByTitle("Choices"));
+    await frame.getByRole("textbox").click();
+    await frame.getByText("Invalid").click();
+    await frame.getByText("First card").click();
+    await frame.getByText("Second row").click();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(insert.mock.calls).toEqual([["1.a"], ["2.b"], ["2.b"]]));
+  });
+
   it("focuses the fullscreen document and closes on an unhandled Escape", async () => {
     const reported = vi.fn();
     const listener = new AbortController();

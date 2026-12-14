@@ -54,6 +54,7 @@ ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
 - T3 tools may load late. Try the name once before calling it absent.`,
   `### Visuals and preview
 
+- Use inline HTML for skimmable explanations, results and choices. For each question, show codes (1.a, 1.b, 2.a) and put the matching \`data-t3-answer="1.a"\` on each whole card (button) or row (\`role="button" tabindex="0"\`). A click pastes the code plus a space at the cursor, replacing selected text. Let the user add comments and send. Highlight your pick, label it "Recommended" beside its code and briefly say why. Leave it unselected.
 - Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];

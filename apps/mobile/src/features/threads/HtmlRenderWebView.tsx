@@ -14,6 +14,7 @@ import {
   htmlRenderFrameHeight,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
+  readHtmlRenderAnswer,
   readHtmlRenderImageRequest,
   type HtmlRenderReference,
   type HtmlRenderTheme,
@@ -118,6 +119,7 @@ export function HtmlRenderWebView(props: {
   readonly onCite?: ((text: string) => boolean) | undefined;
   readonly nested: boolean;
   readonly onLoad?: () => void;
+  readonly onInsertAnswer?: ((code: string) => void) | undefined;
   readonly onLoadError?: () => void;
 }) {
   const gt = useGT();
@@ -218,6 +220,11 @@ export function HtmlRenderWebView(props: {
         }
         onMessage={(event: WebViewMessageEvent) => {
           const message = parseMessage(event.nativeEvent.data);
+          const answer = readHtmlRenderAnswer(message);
+          if (answer !== undefined) {
+            props.onInsertAnswer?.(answer);
+            return;
+          }
           const image = imagePreviewSource(message);
           if (image !== null) {
             setPreview(image);
@@ -291,6 +298,7 @@ export function ThreadHtmlRender(props: {
   readonly render: HtmlRenderReference;
   readonly frameWidth: number;
   readonly iconColor: ColorValue;
+  readonly onInsertAnswer?: ((code: string) => void) | undefined;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -370,6 +378,7 @@ export function ThreadHtmlRender(props: {
             title={title}
             onCite={props.onCite}
             nested
+            onInsertAnswer={props.onInsertAnswer}
             onLoadError={handleLoadError}
           />
         ) : failed || asset._tag === "Failure" ? (

@@ -144,6 +144,7 @@ export interface TimelineActions {
   readonly canQuote: boolean;
   readonly canQuoteBase: boolean;
   readonly onQuote: (citation: AssistantCitation) => void;
+  readonly onInsertHtmlAnswer: (code: string) => void;
   readonly copyWorkRow: (
     request: Omit<WorkRowCopyRequest, "fetchTurnItem">,
     onCopied?: (rowId: string) => void,
@@ -2256,12 +2257,13 @@ function ViewedImagesEntry(props: {
 function HtmlRenderEntry(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "html-render" }>;
 }) {
-  const { threadRef, canQuoteBase, canQuote } = useActions();
+  const { threadRef, canQuoteBase, canQuote, onInsertHtmlAnswer } = useActions();
   return (
     <TimelineHtmlRender
       canQuote={canQuote}
       citeItemId={canQuoteBase ? props.entry.itemId : undefined}
       key={props.entry.render.attachmentId}
+      onInsertAnswer={canQuote ? onInsertHtmlAnswer : undefined}
       environmentId={threadRef.environmentId}
       threadId={threadRef.threadId}
       render={props.entry.render}

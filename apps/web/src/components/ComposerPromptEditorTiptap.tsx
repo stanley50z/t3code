@@ -1,6 +1,7 @@
 import "../composer-markdown-math";
 import { useNativeFileDrag } from "../useNativeFileDrag";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { htmlAnswerEdit } from "@t3tools/shared/htmlRender";
 import { useAtomValue } from "@effect/atom-react";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import {
@@ -201,6 +202,7 @@ export interface ComposerPromptEditorHandle {
   focus: () => void;
   focusAt: (cursor: number) => void;
   focusAtEnd: () => void;
+  insertHtmlAnswer: (code: string) => boolean;
   pasteAtCodeBlockEnd: (text: string) => boolean;
   readSelectionRange: () => { start: number; end: number };
   captureAttachmentInsertion: () => ComposerAttachmentInsertion | undefined;
@@ -2579,6 +2581,20 @@ function ComposerPromptEditorTiptapInner(
                 snapshotRef.current.value.length,
               ),
         );
+      },
+      insertHtmlAnswer: (code) => {
+        if (!editor?.isEditable) return false;
+        const { view } = editor;
+        const { from, to, $to } = view.state.selection;
+        const { text, end } = htmlAnswerEdit(code, to, $to.nodeAfter?.text?.[0]);
+        const tr = view.state.tr;
+        if (end !== to) tr.setSelection(TextSelection.create(tr.doc, from, end));
+        tr.insertText(text);
+        // Undoing a choice must leave comments typed on either side intact.
+        view.dispatch(closeHistory(tr).scrollIntoView());
+        view.dispatch(closeHistory(view.state.tr));
+        view.focus();
+        return true;
       },
       pasteAtCodeBlockEnd: (text) => {
         if (!editor?.isEditable) return false;
