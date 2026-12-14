@@ -2275,6 +2275,18 @@ export default function ChatView(props: ChatViewProps) {
     () => (embedded ? undefined : subscribeSnapShotComposerFocus(view, focusComposerStable)),
     [embedded, view, focusComposerStable],
   );
+  const reportComposerBusy = () => {
+    toastManager.add({
+      type: "error",
+      title: gt`Unable to add to chat`,
+      description: gt`The composer is busy; try again once it is ready.`,
+    });
+  };
+  const insertHtmlAnswer = useStableCallback((code: string) => {
+    const inserted = composerRef.current?.insertHtmlAnswer(code) ?? false;
+    if (!inserted) reportComposerBusy();
+    return inserted;
+  });
   const insertArtifactTemplate = (template: CodexArtifactTemplate) => {
     const composer = composerRef.current;
     if (!composer) return;
@@ -2282,11 +2294,7 @@ export default function ChatView(props: ChatViewProps) {
     const currentDraft = composer.getSendContext().prompt;
     const prompt = codexArtifactTemplatePromptToAppend(currentDraft, template);
     if (prompt !== null && !composer.insertTextAtEnd(prompt, { ensureLeadingBoundary: true })) {
-      toastManager.add({
-        type: "error",
-        title: gt`Unable to add to chat`,
-        description: gt`The composer is busy; try again once it is ready.`,
-      });
+      reportComposerBusy();
       return;
     }
     scheduleComposerFocusStable();
@@ -4439,6 +4447,7 @@ export default function ChatView(props: ChatViewProps) {
                   onRevertToTurnCount={onRevertTimelineTurnStable}
                   onUseArtifactTemplate={insertArtifactTemplateStable}
                   onSendAppMessage={sendAppMessageStable}
+                  onInsertHtmlAnswer={insertHtmlAnswer}
                   isRevertingCheckpoint={isRevertingCheckpoint}
                   onImageExpand={onExpandTimelineImageStable}
                   onFileOpen={openFileAttachmentStable}

@@ -63,6 +63,7 @@ export function HtmlRenderFrame(props: {
     | undefined;
   readonly environmentId: EnvironmentId;
   readonly htmlRender: HtmlRenderReference;
+  readonly onInsertAnswer?: ((code: string) => boolean) | undefined;
   readonly threadRef: ScopedThreadRef | undefined;
   readonly onFullscreenChange?: (fullscreen: boolean) => void;
 }) {
@@ -122,6 +123,7 @@ export function HtmlRenderFrame(props: {
             className="block size-full"
             containScroll
             awaitingHeight={knownHeight === undefined}
+            onInsertAnswer={props.onInsertAnswer}
             onContentHeight={(displayHeight, measured) => {
               // A held page asks for more than it gets, so its height would reopen it taller.
               const held = displayHeight < clampHtmlRenderFitHeight(measured.height);
@@ -172,6 +174,7 @@ export function HtmlRenderFrame(props: {
               environmentId={props.environmentId}
               resource={resource}
               src={expandedSrc}
+              onInsertAnswer={props.onInsertAnswer}
               htmlRender={props.htmlRender}
               threadRef={props.threadRef}
               onAskInSideChat={props.onAskInSideChat}

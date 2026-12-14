@@ -27,6 +27,7 @@ export function HtmlRenderDialog(props: {
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onComplete?: () => void;
   readonly onClose: () => void;
+  readonly onInsertAnswer?: ((code: string) => boolean) | undefined;
 }) {
   const gt = useGT();
   const { title } = props.htmlRender;
@@ -126,6 +127,9 @@ export function HtmlRenderDialog(props: {
                   onAskInSideChat={props.onAskInSideChat}
                   onSelectionHandled={props.onClose}
                   onUnhandledEscape={props.onClose}
+                  onInsertAnswer={(code) => {
+                    if (props.onInsertAnswer?.(code)) props.onClose();
+                  }}
                 />
               </div>
             </div>

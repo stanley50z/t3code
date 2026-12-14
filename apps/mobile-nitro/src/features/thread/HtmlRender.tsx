@@ -14,6 +14,7 @@ import {
   htmlRenderFrameHeight,
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
+  readHtmlRenderAnswer,
   type HtmlRenderReference,
   type HtmlRenderTheme,
 } from "@t3tools/shared/htmlRender";
@@ -93,6 +94,7 @@ function HtmlRenderFrame(props: {
   readonly onCite?: ((text: string) => boolean) | undefined;
   readonly nested: boolean;
   readonly onLoad: () => void;
+  readonly onInsertAnswer?: ((code: string) => void) | undefined;
   readonly onLoadError?: () => void;
 }) {
   const m = useMessages();
@@ -167,6 +169,11 @@ function HtmlRenderFrame(props: {
         onTerminate={restart}
         onMessage={(data) => {
           const message = parseMessage(data);
+          const answer = readHtmlRenderAnswer(message);
+          if (answer !== undefined) {
+            props.onInsertAnswer?.(answer);
+            return;
+          }
           const selection = readHtmlRenderSelection(message);
           if (selection !== undefined) setSelected(selection?.text ?? "");
           if (selection && props.nested && container.current) {
@@ -312,6 +319,7 @@ export function TimelineHtmlRender(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly render: HtmlRenderReference;
+  readonly onInsertAnswer?: ((code: string) => void) | undefined;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -377,6 +385,7 @@ export function TimelineHtmlRender(props: {
             nested
             onLoad={page.handleLoad}
             onLoadError={page.handleLoadError}
+            onInsertAnswer={props.onInsertAnswer}
           />
         ) : page.failed ? (
           <>

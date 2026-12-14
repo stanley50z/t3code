@@ -174,6 +174,7 @@ import { ArtifactTemplateCard, renderArtifactTemplate } from "./ArtifactTemplate
 import {
   appendComposerTemplate,
   Composer,
+  insertComposerAnswer,
   insertComposerCitation,
   useComposerQuoteLocked,
 } from "./Composer.tsx";
@@ -2179,6 +2180,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       canQuoteBase,
       onQuote: (citation) => insertComposerCitation(threadRef, citation),
       renderTemplate,
+      onInsertHtmlAnswer: (code) => insertComposerAnswer(threadRef, code),
       copyWorkRow: (request, onCopied) => {
         let coordinator = workRowCopyRef.current;
         if (coordinator === null) {
