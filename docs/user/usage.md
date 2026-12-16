@@ -34,9 +34,9 @@ Dates are inclusive UTC. Check `unpricedRecords` for missing prices and `accessR
 
 ## Subscription limits
 
-**Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
+**Usage → Limits** pools subscription quotas per provider across connected environments and hubs (connections with the same email address or credential fingerprint count once; connections without either count separately).
 
-Use `/usage-limits` for the current model. Pure API keys rarely report quotas. Antigravity can count the same Google account once per environment. **Use reset** spends banked Codex or Claude reset credits where supported.
+Use `/usage-limits` for the current model. Pure API keys rarely report quotas. Antigravity can count the same Google account once per environment. **Use reset** spends banked Codex or Claude reset credits where supported. Muse Code reports session and weekly limits on status refresh (Muse 1.4.13+) and after each reply, and keeps the last report for the same account when a refresh returns nothing; API keys report none.
 
 ## Connect a CLIProxyAPI hub
 
