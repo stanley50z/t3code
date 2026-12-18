@@ -8,6 +8,8 @@ You can think of T3 Code as an open source "bring-your-own-subscription" alterna
 
 This checkout is the `stanley50z/t3code` fork. Read [FORK.md](FORK.md) before changing `sz/main`. Every change to `sz/main` ends with pushing it and building a fresh Windows installer right away, without asking, then linking the installer in the reply.
 
+Do fork upkeep yourself and never ask about it. When you have a recommended option and it can be undone, take it and say so in one line of the report. Upkeep covers the sync task and its prompt, the known test failures, patch trailers, fork docs, and leftovers from past syncs. Ask the user only when FORK.md does not settle the choice and it would change what the installed app does, or when it cannot be undone.
+
 ## What makes T3 Code special?
 
 We have over 500,000 users who love T3 Code. It's important we maintain the things they love as we continue to iterate on the product. Here's a brief list of the things we can never compromise on.
