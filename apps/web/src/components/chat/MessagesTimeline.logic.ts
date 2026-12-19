@@ -84,6 +84,7 @@ import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import { createHtmlRenderPlacement, type HtmlReplyPart } from "@t3tools/shared/htmlRenderPlacement";
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
@@ -573,6 +574,8 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly historyEndOrdinal?: number | undefined;
 };
 
+type HtmlRenderRow = Extract<MessagesTimelineRow, { kind: "html-render" }>;
+
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
   switch (row.kind) {
     case "message":
@@ -711,6 +714,7 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       message: ChatMessage;
+      htmlParts?: readonly HtmlReplyPart<HtmlRenderRow>[];
       projectedItem?: OrchestrationV2ProjectedTurnItem;
       showAssistantMeta: boolean;
       /** The footer moved to an assistant-meta row below this run's trailing rows. */
@@ -2005,6 +2009,7 @@ export function deriveMessagesTimelineRows(
       })
     : new Map<MessageId, number>();
   const nextRows: MessagesTimelineRow[] = [];
+  const placement = createHtmlRenderPlacement<HtmlRenderRow>();
   const terminalAssistantMessageIds = deriveTerminalAssistantMessageIds(timelineEntries);
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
   const liveSubagentEntryIds = liveSubagentCardEntryIds(timelineEntries);
@@ -2737,13 +2742,15 @@ export function deriveMessagesTimelineRows(
     }
 
     if (timelineEntry.kind === "html-render") {
-      nextRows.push({
+      const row: HtmlRenderRow = {
         kind: "html-render",
         id: timelineEntry.id,
         historyEndOrdinal: timelineEntry.historyOrdinal,
         createdAt: timelineEntry.createdAt,
         htmlRender: timelineEntry.htmlRender,
-      });
+      };
+      placement.add(timelineEntry.runId, row.htmlRender.attachmentId, row);
+      nextRows.push(row);
       continue;
     }
 
@@ -2846,11 +2853,13 @@ export function deriveMessagesTimelineRows(
       terminalAssistantMessageIds.has(timelineEntry.message.id) &&
       !assistantResponseStillInProgress;
 
+    const inline = placement.place(timelineEntry.message);
     nextRows.push({
       kind: "message",
       id: timelineEntry.id,
       createdAt: timelineEntry.createdAt,
-      message: timelineEntry.message,
+      message: inline ? { ...timelineEntry.message, text: inline.text } : timelineEntry.message,
+      ...(inline ? { htmlParts: inline.parts } : {}),
       ...(timelineEntry.projectedItem === undefined
         ? {}
         : { projectedItem: timelineEntry.projectedItem }),
@@ -2982,8 +2991,11 @@ export function deriveMessagesTimelineRows(
     }
   }
 
+  const visibleRows = placement.placed.size
+    ? nextRows.filter((row) => row.kind !== "html-render" || !placement.placed.has(row))
+    : nextRows;
   const result = attachTrailingToolGroupsToAssistant(
-    attachCreatedThreadSummaries(nextRows, timelineEntries, collapsedFoldMemberIds),
+    attachCreatedThreadSummaries(visibleRows, timelineEntries, collapsedFoldMemberIds),
   );
   return result.map((row, index) => {
     if (timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])) {

@@ -29,6 +29,17 @@ import {
 import { graphemeCutIndex } from "./String.ts";
 
 export const HTML_RENDER_TOOL_NAME = "html_render";
+
+// The last UUID segment identifies a page within its run without copying the thread id.
+export function htmlRenderMarker(attachmentId: string) {
+  const key = /-([^-]+)-html$/.exec(attachmentId)?.[1] ?? attachmentId;
+  return `<!--t3-html:${key}-->`;
+}
+
+export function htmlRenderMessage(attachmentId: string) {
+  return `Put ${htmlRenderMarker(attachmentId)} on its own line in your final reply where this page belongs, including between paragraphs or at the end. If omitted it stays above the reply. Don't repeat the page's contents.`;
+}
+
 export const HTML_RENDER_MIN_HEIGHT = 80;
 export const HTML_RENDER_MAX_HEIGHT = 2000;
 // A client fits the frame to the live page up to this height. It only stops a

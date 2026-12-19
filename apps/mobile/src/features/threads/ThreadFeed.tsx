@@ -2197,6 +2197,7 @@ const EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM = Atom.make<string | null>(null).pipe(
 );
 
 type AssistantMessageRowProps = {
+  readonly onInsertHtmlAnswer?: ((code: string) => void) | undefined;
   readonly message: Extract<ThreadFeedRow, { type: "message" }>["message"];
   readonly detailRef: ScopedThreadRef | null;
   readonly environmentId: EnvironmentId;
@@ -2236,7 +2237,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       : EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM,
   );
   const renderedText = liveText ?? message.text;
-  if (renderedText.trim().length === 0 && attachments.length === 0) {
+  if (!message.htmlParts && renderedText.trim().length === 0 && attachments.length === 0) {
     return null;
   }
 
@@ -2252,22 +2253,37 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
       )}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
-      {renderedText.trim().length > 0 ? (
+      {message.htmlParts || renderedText.trim().length > 0 ? (
         <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
-          <AssistantMarkdownContent
-            markdown={renderedText}
-            environmentId={props.environmentId}
-            citationSource={{ threadId: props.threadId, messageId: message.id }}
-            onCiteAssistantText={props.onCiteAssistantText}
-            markdownStyles={props.markdownStyles}
-            linkHandlers={props.markdownLinkHandlers}
-            reply={message.projectedItem}
-            onUseArtifactTemplate={props.onUseArtifactTemplate}
-            renderImage={props.renderMarkdownImage}
-            skills={props.skills}
-            readAloudId={readAloudId}
-            readAloudReadable={showAssistantMeta}
-          />
+          {(message.htmlParts ?? [{ id: message.id, markdown: renderedText }]).map((part) =>
+            "markdown" in part ? (
+              <AssistantMarkdownContent
+                key={part.id}
+                markdown={part.markdown}
+                environmentId={props.environmentId}
+                citationSource={{ threadId: props.threadId, messageId: message.id }}
+                onCiteAssistantText={props.onCiteAssistantText}
+                markdownStyles={props.markdownStyles}
+                linkHandlers={props.markdownLinkHandlers}
+                reply={message.projectedItem}
+                onUseArtifactTemplate={props.onUseArtifactTemplate}
+                renderImage={props.renderMarkdownImage}
+                skills={props.skills}
+                readAloudId={readAloudId}
+                readAloudReadable={showAssistantMeta}
+              />
+            ) : (
+              <ThreadHtmlRender
+                key={part.id}
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+                render={part.render}
+                onInsertAnswer={props.onInsertHtmlAnswer}
+                frameWidth={props.markdownContentWidth}
+                iconColor={iconSubtleColor}
+              />
+            ),
+          )}
         </MarkdownImageAvailableWidthContext>
       ) : null}
       <MessageAttachmentList
@@ -3136,6 +3152,7 @@ function renderFeedEntry(
     return (
       <AssistantMessageRow
         message={message}
+        onInsertHtmlAnswer={props.onInsertHtmlAnswer}
         detailRef={props.detailRef}
         environmentId={props.environmentId}
         threadId={props.threadId}

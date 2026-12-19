@@ -7,8 +7,25 @@ import {
   readHtmlRenderLinkRequest,
 } from "./htmlRender.ts";
 import { htmlRenderFromToolItem } from "./toolOutput.ts";
+import { createHtmlRenderPlacement } from "./htmlRenderPlacement.ts";
 
 const reference = { attachmentId: "thread-abc-123.html", title: "Chart", height: 420 };
+
+it("only moves a page once, for a standalone marker in a settled reply from its run", () => {
+  const placement = createHtmlRenderPlacement<typeof reference>();
+  placement.add("run", "thread-abc-123-html", reference);
+  const marker = "<!--t3-html:123-->";
+  const reply = { role: "assistant", runId: "run", streaming: false, text: marker };
+  expect(placement.place({ ...reply, runId: "other" })).toBeUndefined();
+  expect(placement.place({ ...reply, role: "user" })).toBeUndefined();
+  expect(placement.place({ ...reply, streaming: true })).toBeUndefined();
+  expect(placement.place({ ...reply, text: `~~~html\n${marker}\n~~~` })).toBeUndefined();
+  expect(placement.placed.size).toBe(0);
+  expect(placement.place({ ...reply, text: `${marker}\r\n\r\nText\r\n${marker}` })).toEqual({
+    parts: [reference, expect.objectContaining({ markdown: "Text" })],
+    text: "Text",
+  });
+});
 
 describe("htmlRenderFrameHeight", () => {
   const responsive = {

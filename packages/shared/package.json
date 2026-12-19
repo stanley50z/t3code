@@ -230,6 +230,7 @@
       "types": "./src/appLinks.ts",
       "import": "./src/appLinks.ts"
     },
+    "./htmlRenderPlacement": "./src/htmlRenderPlacement.ts",
     "./htmlRender": {
       "types": "./src/htmlRender.ts",
       "import": "./src/htmlRender.ts"
