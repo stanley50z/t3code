@@ -64,6 +64,7 @@
     "./notebookOutput": "./src/notebookOutput.ts",
     "./toolOutput": "./src/toolOutput.ts",
     "./appLinks": "./src/appLinks.ts",
+    "./htmlRenderPlacement": "./src/htmlRenderPlacement.ts",
     "./htmlRender": "./src/htmlRender.ts",
     "./favicon": "./src/favicon.ts",
     "./Struct": "./src/Struct.ts",

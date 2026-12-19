@@ -986,20 +986,26 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   const shownText = useMemo(() => blankCodexQuestionFences(text), [text]);
   const attachments = message.attachments ?? [];
   const hasText = text.trim().length > 0;
-  if (!hasText && attachments.length === 0) return null;
+  if (!message.htmlParts && !hasText && attachments.length === 0) return null;
   return (
     <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
-      {hasText ? (
-        <MessageMarkdown
-          threadRef={threadRef}
-          workspaceRoot={workspaceRoot}
-          text={shownText}
-          streaming={message.streaming}
-          mediaSizes={message.mediaSizes}
-          onCite={onCite}
-          reply={message.projectedItem}
-        />
-      ) : null}
+      {(message.htmlParts ?? (hasText ? [{ id: message.id, markdown: shownText }] : [])).map(
+        (part) =>
+          "markdown" in part ? (
+            <MessageMarkdown
+              key={part.id}
+              threadRef={threadRef}
+              workspaceRoot={workspaceRoot}
+              text={message.htmlParts ? blankCodexQuestionFences(part.markdown) : part.markdown}
+              streaming={message.streaming}
+              mediaSizes={message.mediaSizes}
+              onCite={onCite}
+              reply={message.projectedItem}
+            />
+          ) : (
+            <HtmlRenderEntry key={part.id} entry={part} />
+          ),
+      )}
       {attachments.map((attachment) =>
         isImageAttachment(attachment) ? (
           <AttachmentImage

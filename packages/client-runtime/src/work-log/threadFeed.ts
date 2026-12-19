@@ -98,6 +98,7 @@ import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { truncate } from "@t3tools/shared/String";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
+import { createHtmlRenderPlacement, type HtmlReplyPart } from "@t3tools/shared/htmlRenderPlacement";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   compactDynamicToolOutput,
@@ -160,6 +161,7 @@ export interface ThreadFeedActivity {
 }
 
 export interface ThreadFeedMessage {
+  readonly htmlParts?: readonly HtmlReplyPart<HtmlRenderEntry>[];
   readonly context?:
     | import("@t3tools/contracts/composerContext").OrchestrationMessageContext
     | undefined;
@@ -252,6 +254,8 @@ export type ThreadFeedEntry = ThreadFeedEntryContent & {
   readonly continuesWorkLog?: boolean;
   readonly historyEndOrdinal?: number | undefined;
 };
+
+type HtmlRenderEntry = Extract<ThreadFeedEntry, { type: "html-render" }>;
 
 export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | undefined {
   if (entry.type === "message") return entry.message.projectedItem?.item.ordinal;
@@ -2932,7 +2936,25 @@ export function deriveThreadFeedPresentation(
       failedRunIds,
     };
   }
-  return result;
+  // Keep the restart cache in original row order so a later reply can claim a page.
+  const placement = createHtmlRenderPlacement<HtmlRenderEntry>();
+  let rows: ThreadFeedEntry[] | undefined;
+  for (const [index, entry] of result.entries()) {
+    if (entry.type === "html-render") {
+      placement.add(entry.runId, entry.render.attachmentId, entry);
+    } else if (entry.type === "message") {
+      const inline = placement.place(entry.message);
+      if (!inline) continue;
+      rows ??= result.slice();
+      rows[index] = {
+        ...entry,
+        message: { ...entry.message, text: inline.text, htmlParts: inline.parts },
+      };
+    }
+  }
+  return (
+    rows?.filter((entry) => entry.type !== "html-render" || !placement.placed.has(entry)) ?? result
+  );
 }
 
 const continuedWorkLogRows = new WeakMap<ThreadFeedEntry, ThreadFeedEntry>();

@@ -152,6 +152,40 @@ it("keeps historical plan detail accessible from its paged turn item", () => {
   expect(messageFoldRunId(entries, item.id, presented)).toBe(runId);
 });
 
+it("keeps marked pages in one reply and leaves unmarked pages in the feed", () => {
+  const chart = (id: string, ordinal: number): OrchestrationV2TurnItem => ({
+    ...base(id, "2026-06-20T00:00:01.000Z", ordinal),
+    type: "dynamic_tool",
+    toolName: "mcp__t3-code__html_render",
+    input: {},
+    output: { htmlRender: { attachmentId: `thread-${id}-html`, title: id, height: 200 } },
+  });
+  const text = "Intro\n\n<!--t3-html:b-->\n\nConclusion\n\n<!--t3-html:a-->";
+  const feed = buildThreadFeed([
+    projected(userMessage(), 0),
+    projected(chart("a", 1), 1),
+    projected(chart("b", 2), 2),
+    projected(chart("c", 3), 3),
+    projected({ ...assistantMessage(), ordinal: 4, text }, 4),
+  ]);
+  expect(deriveThreadFeedPresentation(feed, null, new Set())).toMatchObject([
+    { type: "message" },
+    { type: "html-render", render: { title: "c" } },
+    {
+      type: "message",
+      message: {
+        text: "Intro\n\nConclusion",
+        htmlParts: [
+          { markdown: "Intro" },
+          { render: { title: "b" } },
+          { markdown: "Conclusion" },
+          { render: { title: "a" } },
+        ],
+      },
+    },
+  ]);
+});
+
 it("finds text an agent sent with send_to_user by its item id", () => {
   const item: OrchestrationV2TurnItem = {
     ...base("sent-draft", "2026-08-29T00:00:00.000Z", 1),

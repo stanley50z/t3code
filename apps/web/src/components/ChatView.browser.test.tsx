@@ -542,9 +542,28 @@ it("HTML choices replace the draft selection, leave a space and undo separately 
     type: "dynamic_tool" as const,
     toolName: "mcp__t3-code__html_render",
     input: null,
-    output: { htmlRender: { attachmentId: "html-choices-1", title: "Choices", height: 140 } },
+    output: { htmlRender: { attachmentId: "thread-choices-html", title: "Choices", height: 140 } },
   };
-  const thread = { ...history, items: [history.items[0]!, visual] };
+  const thread = {
+    ...history,
+    items: [
+      history.items[0]!,
+      { ...visual, id: TurnItemId.make("choices") },
+      {
+        ...visual,
+        id: TurnItemId.make("summary"),
+        ordinal: 2,
+        output: {
+          htmlRender: { attachmentId: "thread-summary-html", title: "Summary", height: 140 },
+        },
+      },
+      {
+        ...reply,
+        ordinal: 3,
+        text: "Pick a layout.\n\n<!--t3-html:choices-->\n\nCompare the results.\n\n<!--t3-html:summary-->",
+      },
+    ],
+  };
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
   const html = injectHtmlRenderBootstrap(`<!doctype html><html><body>
     <button data-t3-answer="1.a">1.a <span>First option</span></button>
@@ -559,6 +578,21 @@ it("HTML choices replace the draft selection, leave a space and undo separately 
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   const editor = page.getByTestId("composer-editor");
   const frame = page.frameLocator(page.getByTitle("Choices"));
+  await expect.element(page.getByTitle("Summary")).toBeVisible();
+  const blocks = [
+    page.getByText("Pick a layout.").element(),
+    page.getByTitle("Choices").element(),
+    page.getByText("Compare the results.").element(),
+    page.getByTitle("Summary").element(),
+  ];
+  for (const [index, block] of blocks.slice(1).entries()) {
+    expect(blocks[index]!.compareDocumentPosition(block)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+  using copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  await page.getByRole("button", { name: "Copy message", exact: true }).last().click();
+  await vi.waitFor(() =>
+    expect(copy).toHaveBeenCalledWith("Pick a layout.\n\nCompare the results."),
+  );
   await editor.click();
   await insertText("1.a keep this");
   await userEvent.keyboard("{Home}{Shift>}{ArrowRight}{ArrowRight}{ArrowRight}{/Shift}");

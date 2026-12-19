@@ -309,6 +309,11 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
       output: result.structuredContent,
     });
     expect(reference).toMatchObject({ title: "Revenue", height: 240 });
+    expect(result.structuredContent).toMatchObject({
+      message: expect.stringContaining(
+        `<!--t3-html:${reference!.attachmentId.split("-").at(-2)}-->`,
+      ),
+    });
     expect(
       htmlRenderFromToolItem({ toolName: "mcp__t3-code__html_render", output: result.content }),
     ).toEqual(reference);

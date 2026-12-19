@@ -60,6 +60,7 @@ import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import { htmlRenderMessage } from "@t3tools/shared/htmlRender";
 import {
   DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
   SIDEBAR_ROW_LAYOUT_GUIDE,
@@ -1490,8 +1491,6 @@ const DEFAULT_THREAD = {
     },
   ],
 };
-const HTML_RENDERED =
-  "Shown to the reader above your reply. Don't mention or describe the page; reply with only what it doesn't already say.";
 
 const PULL_REQUEST_URL = /\/pull\/\d+\/?$/;
 
@@ -2048,7 +2047,7 @@ export const t3Default = (
     case "html_render":
       return {
         htmlRender: { attachmentId: "att-1", title: input.title ?? "Visual", height: 560 },
-        message: HTML_RENDERED,
+        message: htmlRenderMessage("att-1"),
       };
     case "preview_status":
       return {
