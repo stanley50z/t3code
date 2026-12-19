@@ -310,6 +310,11 @@ export function htmlAnswerEdit(code: string, end: number, nextCharacter: string 
   return { text: `${code} `, end: nextCharacter === " " ? end + 1 : end };
 }
 
+// Page validation and draft insertion must accept the same answer codes.
+export function isHtmlAnswerCode(code: unknown): code is string {
+  return typeof code === "string" && /^\d+\.[a-z]$/i.test(code);
+}
+
 // The frame supplies just an option code. The host owns the draft, the cursor and Send.
 export function readHtmlRenderAnswer(data: unknown): string | undefined {
   if (typeof data !== "object" || data === null) return undefined;
@@ -317,7 +322,7 @@ export function readHtmlRenderAnswer(data: unknown): string | undefined {
   if (jsonrpc !== "2.0" || method !== INSERT_ANSWER_METHOD) return undefined;
   if (typeof params !== "object" || params === null) return undefined;
   const { code } = params as Record<string, unknown>;
-  return typeof code === "string" && /^\d+\.[a-z]$/i.test(code) ? code : undefined;
+  return isHtmlAnswerCode(code) ? code : undefined;
 }
 
 export const HTML_RENDER_FULLSCREEN_PARAM = "t3-fullscreen";

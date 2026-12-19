@@ -12,6 +12,7 @@ import {
   htmlRenderTheme,
   htmlRenderThemeFragment,
   injectHtmlRenderBootstrap,
+  isHtmlAnswerCode,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
 import {
@@ -114,6 +115,15 @@ export class HtmlRenderPageTooLargeError extends Schema.TaggedError<HtmlRenderPa
   }
 }
 
+export class HtmlRenderAnswerCodeError extends Schema.TaggedError<HtmlRenderAnswerCodeError>()(
+  "HtmlRenderAnswerCodeError",
+  { option: Schema.Number },
+) {
+  override get message(): string {
+    return `Invalid data-t3-answer on option ${this.option}. Use only an answer code such as data-t3-answer="1.a" or data-t3-answer="1.b". Show the matching code and answer text in the label. Check every option and retry.`;
+  }
+}
+
 export class HtmlRenderViewportHeightError extends Schema.TaggedError<HtmlRenderViewportHeightError>()(
   "HtmlRenderViewportHeightError",
   { found: Schema.String },
@@ -203,6 +213,7 @@ export class HtmlRenderStoreError extends Schema.TaggedError<HtmlRenderStoreErro
 }
 
 export type HtmlRenderPrepareError =
+  | HtmlRenderAnswerCodeError
   | HtmlRenderImagesNotFoundError
   | HtmlRenderLocalImagesDeniedError
   | HtmlRenderImageTooLargeError
@@ -290,6 +301,29 @@ const HTML_COMMENT_CONTEXT = new RegExp(
 );
 const isStartTag = (source: string) => /^<(?!plaintext(?=[\s/>]))[a-z]/i.test(source);
 const HTML_TAG_ATTR = /([^\s"'<>/=]+)(?:\s*=\s*("[^"]*(?:"|$)|'[^']*(?:'|$)|[^\s>]*))?/g;
+
+// Scan opening tags only. Examples inside comments, scripts and text areas are not choices.
+const rejectInvalidAnswers = (html: string) => {
+  if (!/data-t3-answer/i.test(html)) return Effect.void;
+  let option = 0;
+  for (const [source, openTag] of html.matchAll(HTML_COMMENT_CONTEXT)) {
+    const tag = openTag ?? source;
+    if (!isStartTag(tag)) continue;
+    for (const attr of tag.matchAll(HTML_TAG_ATTR)) {
+      if (attr.index === 1 || attr[1]?.toLowerCase() !== "data-t3-answer") continue;
+      option++;
+      const raw = attr[2] ?? "";
+      const value = /^["']/.test(raw) ? raw.slice(1, -1) : raw;
+      if (!isHtmlAnswerCode(decodeHtmlAttribute(value, true))) {
+        return Effect.fail(new HtmlRenderAnswerCodeError({ option }));
+      }
+      // Browsers use the first occurrence of a repeated attribute.
+      break;
+    }
+  }
+  return Effect.void;
+};
+
 const PLAIN_TEXT_ATTR = /^(?:title|alt|placeholder|aria-label|aria-description)$/i;
 const blank = (source: string) => source.replace(/[^\r\n]+/g, (run) => " ".repeat(run.length));
 const blankPlainTextAttrs = (tag: string) =>
@@ -640,13 +674,15 @@ const make = Effect.gen(function* () {
     "path" in input ? readPageFile(input.path) : Effect.succeed(input.html);
 
   // The bootstrap goes in first so its head scan never runs over inlined image data.
-  const inline = (html: string, localImages: boolean) =>
-    inlineLocalImages(injectHtmlRenderBootstrap(html), localImages).pipe(
+  const inline = Effect.fnUntraced(function* (html: string, localImages: boolean) {
+    yield* rejectViewportHeight(html);
+    yield* rejectInvalidAnswers(html);
+    return yield* inlineLocalImages(injectHtmlRenderBootstrap(html), localImages).pipe(
       Effect.provideContext(services),
     );
+  });
 
   const prepare = Effect.fn("HtmlRender.prepare")(function* (html: string, localImages: boolean) {
-    yield* rejectViewportHeight(html);
     const inlined = yield* inline(html, localImages);
     if (inlined.missing.length > 0) {
       return yield* new HtmlRenderImagesNotFoundError({ paths: inlined.missing });
@@ -732,7 +768,6 @@ const make = Effect.gen(function* () {
       input.threadId === undefined ? undefined : threadViewers.previewTheme(input.threadId);
     const appearance = input.appearance ?? viewerTheme?.appearance ?? "dark";
     const source = yield* readSource(input);
-    yield* rejectViewportHeight(source);
     const inlined = yield* inline(source, input.localImages);
     const executable = yield* previewBrowser.executable;
     const baseTheme = htmlRenderTheme(

@@ -9,6 +9,7 @@ import { loadCaller } from "../../threadAccess.ts";
 import { HtmlPreviewToolkit, HtmlRenderToolkit, type HtmlToolkit } from "./tools.ts";
 
 const INVALID_PAGE_ERRORS = new Set([
+  "HtmlRenderAnswerCodeError",
   "HtmlRenderFileError",
   "HtmlRenderFileNotFoundError",
   "HtmlRenderFileTooLargeError",
