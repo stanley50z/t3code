@@ -487,8 +487,8 @@ export interface ChatComposerHandle {
     options: { bypassAutoAttachment: boolean; trusted: boolean },
   ) => boolean;
   /**
-   * Without a source anchor the citation goes in as-is, skipping the comment box. `send` then
-   * sends the composer as the Send button would. Returns whether the citation went in.
+   * Quick phrases supply their own comment and can also send the draft. Other quotes open
+   * the comment box at the selected text, or at the chip for a sandboxed HTML page.
    */
   citeAssistantText: (
     citation: AssistantCitation,
@@ -4833,12 +4833,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const inserted = insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
           "cursor",
-          {
-            ensureLeadingBoundary: true,
-            citationComment: { sourceAnchor },
-          },
+          citation.comment === undefined
+            ? { ensureLeadingBoundary: true, citationComment: { sourceAnchor } }
+            : { ensureLeadingBoundary: true },
         );
-        if (inserted && send && !sourceAnchor) submitCitationAndSendStable();
+        if (inserted && send && citation.comment !== undefined) submitCitationAndSendStable();
         return inserted;
       },
       replyToResponse: (response) => {
