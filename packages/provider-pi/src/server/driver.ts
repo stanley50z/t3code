@@ -162,6 +162,7 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
           checkPiProviderStatus(effectiveConfig, processEnv, probeCwd, host.compatibility),
         ),
         Effect.map(stampIdentity),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       );
 

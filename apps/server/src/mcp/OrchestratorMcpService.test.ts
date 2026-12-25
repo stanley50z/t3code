@@ -2350,7 +2350,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       },
     ];
 
-    const capabilitiesWith = (search?: string, providers = catalog) =>
+    const capabilitiesWith = (search?: string, providers = catalog, follow = false) =>
       Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         return yield* service.capabilities(scope, search === undefined ? {} : { search });
@@ -2363,7 +2363,12 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                 { provider: opencodeInstanceId, model: "oc/m10-previous" },
               ],
               providerModelPreferences: {
-                [opencodeInstanceId]: { hiddenModels: ["oc/m02"], modelOrder: ["oc/m12"] },
+                [opencodeInstanceId]: {
+                  hiddenModels: ["oc/m02"],
+                  modelOrder: ["oc/m12"],
+                  followProviderEnabledModels: follow,
+                  providerFollowShownModels: ["oc/m12"],
+                },
               },
             },
             providers,
@@ -2412,6 +2417,15 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             },
           ]);
         }),
+    );
+
+    it.effect("limits MCP choices to the followed scope plus overrides and custom models", () =>
+      Effect.gen(function* () {
+        const providers = [{ ...catalog[1]!, providerEnabledModels: ["oc/m02"] }];
+        assert.deepEqual(listing(yield* capabilitiesWith(undefined, providers, true)), [
+          { id: opencodeInstanceId, models: ["oc/m12", "oc/m02", "oc-custom"], omitted: 0 },
+        ]);
+      }),
     );
 
     it.effect("search matches every word and caps each provider's matches", () =>

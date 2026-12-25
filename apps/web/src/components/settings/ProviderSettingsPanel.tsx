@@ -17,6 +17,7 @@ import {
 } from "@t3tools/contracts/providerInstance";
 import { type ServerProvider, resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { resolveProviderInstanceEnabled, type UnifiedSettings } from "@t3tools/contracts/settings";
+import type { InstanceModelPreferences } from "@t3tools/shared/serverSettings";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
@@ -1122,8 +1123,6 @@ interface ProviderInstanceRowActions {
   readonly selectInstance: (instanceId: ProviderInstanceId) => void;
 }
 
-const NO_MODELS: ReadonlyArray<string> = [];
-
 /** Stable props let this boundary return cached cards even when settings rebuild parent row elements. */
 function ProviderInstanceRow({
   environmentId,
@@ -1166,9 +1165,7 @@ function ProviderInstanceRow({
   readonly projectOverrideEffectiveEnabled: boolean;
   readonly projectOverrideDenied: boolean;
   readonly projectOverrideDisabled: boolean;
-  readonly modelPreferences:
-    | { readonly hiddenModels: ReadonlyArray<string>; readonly modelOrder: ReadonlyArray<string> }
-    | undefined;
+  readonly modelPreferences: InstanceModelPreferences | undefined;
   readonly favorites: UnifiedSettings["favorites"];
   readonly actions: ProviderInstanceRowActions;
 }) {
@@ -1182,8 +1179,6 @@ function ProviderInstanceRow({
   const instance = explicitInstance ?? { driver };
   const row = { instanceId, driver, explicitInstance, isDefault };
   const driverOption = providerClients.get(driver);
-  const hiddenModels = modelPreferences?.hiddenModels ?? NO_MODELS;
-  const modelOrder = modelPreferences?.modelOrder ?? NO_MODELS;
   const favoriteModels = Arr.filterMap(favorites, (favorite) =>
     favorite.provider === instanceId ? Result.succeed(favorite.model) : Result.failVoid,
   );
@@ -1304,19 +1299,9 @@ function ProviderInstanceRow({
           />
         ) : null
       }
-      hiddenModels={hiddenModels}
+      modelPreferences={modelPreferences}
       favoriteModels={favoriteModels}
-      modelOrder={modelOrder}
-      onHiddenModelsChange={(next, affectedModels) => {
-        const hidden = new Set(next);
-        void actions.updateModelPreferences({
-          setModelsHidden: affectedModels.map((model) => ({
-            provider: instanceId,
-            model,
-            hidden: hidden.has(model),
-          })),
-        });
-      }}
+      onVisibilityChange={(patch) => void actions.updateModelPreferences(patch)}
       onToggleFavorite={(model) => {
         void actions.toggleModelFavorite(instanceId, model);
       }}

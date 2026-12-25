@@ -394,6 +394,9 @@ export const ProviderModelPreferences = Schema.Record(
   ProviderInstanceId,
   Schema.Struct({
     hiddenModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+    followProviderEnabledModels: Schema.optionalKey(Schema.Boolean),
+    providerFollowShownModels: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+    providerFollowHiddenModels: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
     modelOrder: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   }),
 );
@@ -2347,7 +2350,21 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),
   setModelsHidden: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ ...ModelFavorite.fields, hidden: Schema.Boolean })),
+    Schema.Array(
+      Schema.Struct({
+        ...ModelFavorite.fields,
+        hidden: Schema.Boolean,
+        // What the provider would show at the time the user flipped the switch.
+        providerHidden: Schema.optionalKey(Schema.Boolean),
+      }),
+    ),
+  ),
+  setProviderModelFollow: Schema.optionalKey(
+    Schema.Struct({
+      provider: ProviderInstanceId,
+      enabled: Schema.optionalKey(Schema.Boolean),
+      reset: Schema.optionalKey(Schema.Boolean),
+    }),
   ),
   setProviderModelOrder: Schema.optionalKey(
     Schema.Struct({ provider: ProviderInstanceId, modelOrder: Schema.Array(TrimmedString) }),

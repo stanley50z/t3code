@@ -10,6 +10,8 @@ import {
 } from "@t3tools/client-runtime/provider-instance-settings";
 import {
   favoriteModelPatch,
+  followModelsPatch,
+  modelFollowDetail,
   forgetModelPatch,
   hideAllQuestion,
   hideModelsPatch,
@@ -34,7 +36,7 @@ import { environmentSession } from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { confirm } from "../../ui/uikit.ts";
-import { ActionRow, Note, SettingsPage, TextBlock } from "./controls.tsx";
+import { ActionRow, Note, SettingsPage, TextBlock, ToggleRow } from "./controls.tsx";
 import { customModelPageAtom, startCustomModel } from "./customModelForm.ts";
 import type { SettingsTarget } from "./EnvironmentPicker.tsx";
 import { ProviderModelList } from "./ProviderModelList.tsx";
@@ -181,7 +183,12 @@ function ProviderModels(props: {
       for (const page of pages) navigation.push(...page);
     });
   const hide = (slugs: ReadonlyArray<string>, hidden: boolean) =>
-    void write(hideModelsPatch(instanceId, slugs, hidden));
+    void write(hideModelsPatch(instanceId, slugs, hidden, lists.follow));
+  const changeFollow = (action: boolean | "reset") => {
+    setHeld(new Map());
+    void write(followModelsPatch(instanceId, action));
+  };
+  const { follow } = lists;
   return (
     <View layout={{ flex: 1 }}>
       <NavigationBar
@@ -201,6 +208,26 @@ function ProviderModels(props: {
         header={
           filtering ? null : (
             <View layout={{ paddingBottom: 8 }}>
+              {follow ? (
+                <GroupedSection separated footer={modelFollowDetail(follow, m)}>
+                  <ToggleRow
+                    key="follow"
+                    title={m(follow.label)}
+                    value={follow.following}
+                    disabled={locks.lists !== null}
+                    onChange={changeFollow}
+                  />
+                  {follow.overrides ? (
+                    <ActionRow
+                      key="reset"
+                      icon="arrow.uturn.backward"
+                      title={m(follow.reset)}
+                      disabled={locks.lists !== null}
+                      onPress={() => changeFollow("reset")}
+                    />
+                  ) : null}
+                </GroupedSection>
+              ) : null}
               <GroupedSection
                 separated
                 title={providerModelCounts(lists.models, listing, m)}

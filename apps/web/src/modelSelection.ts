@@ -24,7 +24,7 @@ import {
   resolveSelectableModel,
 } from "@t3tools/shared/model";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
-import { resolveModelPreferences } from "@t3tools/shared/serverSettings";
+import { providerModelVisibility, resolveModelPreferences } from "@t3tools/shared/serverSettings";
 import * as Arr from "effect/Array";
 import * as Equal from "effect/Equal";
 import * as Result from "effect/Result";
@@ -86,7 +86,7 @@ function appendUnavailableDynamicModelSelection(
   rawModels: ReadonlyArray<ServerProvider["models"][number]>,
   provider: ProviderDriverKind,
   selectedModel: string | null | undefined,
-  hiddenModels: ReadonlyArray<string>,
+  isHidden: (slug: string) => boolean,
 ): AppModelOption[] {
   if (!hasRuntimeModelCatalog(provider)) return options;
   const slug = normalizeCustomModelSlug(selectedModel);
@@ -94,7 +94,7 @@ function appendUnavailableDynamicModelSelection(
   if (isRuntimeModelDefaultAlias(provider, slug)) return options;
 
   if (resolveSelectableModel(provider, slug, rawModels) !== null) return options;
-  if (hiddenModels.includes(slug)) return options;
+  if (isHidden(slug)) return options;
   if (options.some((option) => option.slug === slug)) return options;
 
   return [...options, { slug, name: slug, isCustom: false, isUnavailable: true }];
@@ -123,23 +123,23 @@ function toAppModelOption(
 function readInstanceModelPreferences(
   settings: UnifiedSettings,
   instanceId: ProviderInstanceId,
-): { readonly hiddenModels: ReadonlyArray<string>; readonly modelOrder: ReadonlyArray<string> } {
+  provider?: ServerProvider,
+) {
   const preferences = settings.providerModelPreferences?.[instanceId];
-  return preferences?.hiddenModels ? preferences : { hiddenModels: [], modelOrder: [] };
+  return {
+    modelOrder: preferences?.modelOrder ?? [],
+    isHidden: providerModelVisibility(preferences, provider?.providerEnabledModels).isHidden,
+  };
 }
 
 function applyInstanceModelPreferences(
   options: ReadonlyArray<AppModelOption>,
-  preferences: {
-    readonly hiddenModels: ReadonlyArray<string>;
-    readonly modelOrder: ReadonlyArray<string>;
-  },
+  preferences: ReturnType<typeof readInstanceModelPreferences>,
   keptSlug?: string | null,
 ): AppModelOption[] {
-  const hiddenModels = new Set(preferences.hiddenModels);
   return sortModelsForProviderInstance(
     options.filter(
-      (option) => option.isCustom || !hiddenModels.has(option.slug) || option.slug === keptSlug,
+      (option) => option.isCustom || !preferences.isHidden(option.slug) || option.slug === keptSlug,
     ),
     { modelOrder: preferences.modelOrder },
   );
@@ -203,13 +203,17 @@ function getAppModelOptions(
     });
   }
 
-  const preferences = readInstanceModelPreferences(settings, defaultInstanceId);
+  const preferences = readInstanceModelPreferences(
+    settings,
+    defaultInstanceId,
+    providers.find((item) => item.instanceId === defaultInstanceId),
+  );
   return appendUnavailableDynamicModelSelection(
     applyInstanceModelPreferences(options, preferences),
     rawModels,
     provider,
     selectedModel,
-    preferences.hiddenModels,
+    preferences.isHidden,
   );
 }
 
@@ -246,7 +250,7 @@ export function getAppModelOptionsForInstance(
     });
   }
 
-  const preferences = readInstanceModelPreferences(settings, entry.instanceId);
+  const preferences = readInstanceModelPreferences(settings, entry.instanceId, entry.snapshot);
   return appendUnavailableDynamicModelSelection(
     applyInstanceModelPreferences(
       options,
@@ -256,7 +260,7 @@ export function getAppModelOptionsForInstance(
     entry.models,
     entry.driverKind,
     selectedModel,
-    preferences.hiddenModels,
+    preferences.isHidden,
   );
 }
 
@@ -302,10 +306,10 @@ export function resolveAppModelSelectionForInstance(
   }
   if (resolutionOptions?.preserveUnavailableSelection && hasRuntimeModelCatalog(entry.driverKind)) {
     const unavailableSelection = normalizeCustomModelSlug(selectedModel);
-    const hiddenModels = readInstanceModelPreferences(settings, entry.instanceId).hiddenModels;
+    const { isHidden } = readInstanceModelPreferences(settings, entry.instanceId, entry.snapshot);
     if (
       unavailableSelection &&
-      !hiddenModels.includes(unavailableSelection) &&
+      !isHidden(unavailableSelection) &&
       resolveSelectableModel(entry.driverKind, selectedModel, entry.models) === null &&
       !isRuntimeModelDefaultAlias(entry.driverKind, unavailableSelection)
     ) {

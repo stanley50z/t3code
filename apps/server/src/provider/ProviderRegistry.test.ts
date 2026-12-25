@@ -1467,9 +1467,23 @@ it.layer(
         ] satisfies ReadonlyArray<ServerProvider>;
 
         for (const provider of incompleteProviders) {
+          const merged = ProviderRegistry.mergeProviderSnapshot(
+            { ...cachedProvider, providerEnabledModels: [currentModel.slug] },
+            provider,
+          );
+          assert.deepStrictEqual(merged.models, [
+            defaultModel,
+            customModel,
+            currentModel,
+            removedModel,
+          ]);
+          assert.deepStrictEqual(merged.providerEnabledModels, [currentModel.slug]);
           assert.deepStrictEqual(
-            ProviderRegistry.mergeProviderSnapshot(cachedProvider, provider).models,
-            [defaultModel, customModel, currentModel, removedModel],
+            ProviderRegistry.mergeProviderSnapshot(merged, {
+              ...cachedProvider,
+              providerEnabledModels: [],
+            }).providerEnabledModels,
+            [],
           );
         }
       });

@@ -429,6 +429,32 @@ function setMembership(names: readonly string[], name: string, include: boolean)
   return include ? [...names, name] : names.filter((entry) => entry !== name);
 }
 
+export type InstanceModelPreferences =
+  ModelPreferences["providerModelPreferences"][ProviderInstanceId];
+
+/** Pi's synthetic "default" is outside a nonempty scope unless explicitly shown in T3. */
+export function providerModelVisibility(
+  preferences: InstanceModelPreferences | undefined,
+  enabledModels?: ReadonlyArray<string>,
+) {
+  const following = preferences?.followProviderEnabledModels === true;
+  const enabled = new Set(following ? enabledModels : []);
+  const shown = new Set(following ? preferences?.providerFollowShownModels : []);
+  const hidden = new Set(
+    following ? preferences?.providerFollowHiddenModels : preferences?.hiddenModels,
+  );
+  const providerHidden = (slug: string) => enabled.size > 0 && !enabled.has(slug);
+  const isHidden = (slug: string) => hidden.has(slug) || (!shown.has(slug) && providerHidden(slug));
+  const isOverridden = (slug: string) => following && isHidden(slug) !== providerHidden(slug);
+  return {
+    following,
+    providerHidden,
+    isHidden,
+    overrideCount: following ? [...new Set([...shown, ...hidden])].filter(isOverridden).length : 0,
+    isOverridden,
+  };
+}
+
 export function applyServerSettingsPatch(
   current: ServerSettings,
   rawPatch: ServerSettingsPatch,
@@ -439,6 +465,7 @@ export function applyServerSettingsPatch(
     migrateModelPreferences,
     setModelFavorites,
     setModelsHidden,
+    setProviderModelFollow,
     setProviderModelOrder,
     providerModelPreferences,
     automaticGitFetchInterval,
@@ -539,15 +566,41 @@ export function applyServerSettingsPatch(
     migrateModelPreferences?.providerModelPreferences ??
     null;
   let nextModelPreferences = initialModelPreferences;
-  if (setModelsHidden?.length) {
+  if (setProviderModelFollow || setModelsHidden?.length) {
     const updated = { ...initialModelPreferences };
-    for (const change of setModelsHidden) {
+    if (setProviderModelFollow) {
+      const { provider, enabled, reset } = setProviderModelFollow;
+      updated[provider] = {
+        hiddenModels: [],
+        modelOrder: [],
+        ...(Object.hasOwn(updated, provider) ? updated[provider] : undefined),
+        ...(enabled === undefined ? {} : { followProviderEnabledModels: enabled }),
+        ...(reset ? { providerFollowShownModels: [], providerFollowHiddenModels: [] } : {}),
+      };
+    }
+    for (const change of setModelsHidden ?? []) {
       const preferences = (Object.hasOwn(updated, change.provider)
         ? updated[change.provider]
         : undefined) ?? {
         hiddenModels: [],
         modelOrder: [],
       };
+      if (preferences.followProviderEnabledModels) {
+        updated[change.provider] = {
+          ...preferences,
+          providerFollowShownModels: setMembership(
+            preferences.providerFollowShownModels ?? [],
+            change.model,
+            !change.hidden && change.providerHidden === true,
+          ),
+          providerFollowHiddenModels: setMembership(
+            preferences.providerFollowHiddenModels ?? [],
+            change.model,
+            change.hidden && !change.providerHidden,
+          ),
+        };
+        continue;
+      }
       const hiddenModels = preferences.hiddenModels.filter((model) => model !== change.model);
       if (change.hidden) hiddenModels.push(change.model);
       updated[change.provider] = { ...preferences, hiddenModels };

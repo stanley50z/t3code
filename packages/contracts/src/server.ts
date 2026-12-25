@@ -342,6 +342,8 @@ export const ServerProvider = Schema.Struct({
   availability: Schema.optional(ServerProviderAvailability),
   unavailableReason: Schema.optional(TrimmedNonEmptyString),
   models: Schema.Array(ServerProviderModel),
+  /** Provider's resolved shortlist. An empty list means all available models. */
+  providerEnabledModels: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   // Pickers group `models` under these, in order, by `subProvider`.
   subProviders: Schema.optional(Schema.Array(ServerProviderSubProvider)),
   // Set for the one failed check that follows a ready one: pickers keep offering `models`.

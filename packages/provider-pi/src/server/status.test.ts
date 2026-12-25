@@ -72,9 +72,23 @@ const piRpcProcess = (
   inventory: unknown,
   onModelRequest: Effect.Effect<void> = Effect.void,
   state: unknown = {},
+  scopedModels?: readonly string[],
 ) =>
   Effect.gen(function* () {
     const stdout = yield* Queue.unbounded<Uint8Array, Cause.Done>();
+    if (scopedModels) {
+      yield* Queue.offer(
+        stdout,
+        encoder.encode(
+          encodeJsonLine({
+            type: "extension_ui_request",
+            method: "setStatus",
+            statusKey: "t3-scoped-models",
+            statusText: encodeJsonLine(scopedModels),
+          }) + "\n",
+        ),
+      );
+    }
     let stdinBuffer = "";
     const stdin = Sink.forEach((chunk: Uint8Array) =>
       Effect.gen(function* () {
@@ -128,6 +142,7 @@ const piDiscoverySpawner = (
   options: {
     readonly version?: string;
     readonly state?: unknown;
+    readonly scopedModels?: readonly string[];
     readonly authCheck?: string | undefined;
     /** Without `--no-approve`, print a project-trust dialog and exit 0 as Pi 1.x does. */
     readonly startupDialog?: boolean;
@@ -167,13 +182,17 @@ const piDiscoverySpawner = (
             : inventory,
         args.includes("--no-extensions") ? onExtensionFreeModelRequest : Effect.void,
         options.state,
+        args.some((arg) => typeof arg === "string" && arg.endsWith("t3-scoped-models.mjs"))
+          ? options.scopedModels
+          : undefined,
       );
     }),
   );
 
 const settings = {
   enabled: true,
-  binaryPath: "pi",
+  // A real pi.cmd on Windows wraps the arguments the fake spawner needs to see.
+  binaryPath: "pi.exe",
   launchArgs: "",
   customModels: [],
 } as const;
@@ -186,6 +205,36 @@ const BROKEN_ADVISORY = {
 } as const;
 
 describe("PiProvider", () => {
+  it.effect(
+    "reports Pi's scope separately from all available models with extension discovery off",
+    () =>
+      Effect.gen(function* () {
+        const inventory = {
+          models: [
+            { provider: "local", id: "extra" },
+            { provider: "demo", id: "other" },
+          ],
+        };
+        for (const scopedModels of [undefined, [], ["local/extra"]]) {
+          const spawner = yield* piDiscoverySpawner(
+            inventory,
+            inventory,
+            Effect.void,
+            scopedModels ? { scopedModels } : {},
+          );
+          const snapshot = yield* checkPiProviderStatus({
+            ...settings,
+            launchArgs: "--no-extensions --extension ./custom.ts",
+          }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+          assert.deepEqual(
+            snapshot.models.map((model) => model.slug),
+            ["default", "local/extra", "demo/other"],
+          );
+          assert.deepEqual(snapshot.providerEnabledModels, scopedModels ?? []);
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("reports a version the policy rates broken as an error", () =>
     Effect.gen(function* () {
       const snapshot = yield* checkPiProviderStatus(settings, undefined, undefined, () =>

@@ -10,6 +10,8 @@ import type { CustomModelDefinition } from "@t3tools/shared/model";
 import { foldSearchText } from "@t3tools/shared/path";
 import {
   applyServerSettingsPatch,
+  type InstanceModelPreferences,
+  providerModelVisibility,
   modelFavoriteChanges,
   resolveModelFavoriteSlug,
   resolveModelPreferences,
@@ -88,9 +90,50 @@ export interface ListedModel {
   readonly group: ProviderModelGroup;
   /** Left out of the model picker. A custom model always shows there. */
   readonly hidden: boolean;
+  readonly overrideLabel?: string;
+}
+
+/** All clients use the same visibility baseline for rows and bulk edits. */
+export function modelListPreferences(
+  driver: string | null,
+  preferences: InstanceModelPreferences | undefined,
+  enabledModels: ReadonlyArray<string> | undefined,
+  models: ReadonlyArray<ServerProviderModel>,
+) {
+  const visibility = providerModelVisibility(preferences, enabledModels);
+  const count = enabledModels?.length ?? 0;
+  const overrides = visibility.overrideCount;
+  return {
+    hiddenModels: visibility.following
+      ? models.filter((model) => visibility.isHidden(model.slug)).map((model) => model.slug)
+      : (preferences?.hiddenModels ?? []),
+    modelOrder: preferences?.modelOrder ?? [],
+    follow:
+      driver === "pi"
+        ? {
+            ...visibility,
+            label: msg("Follow Pi's enabled models"),
+            detail:
+              count > 0
+                ? msg`Pi /scoped-models · ${{ count }} enabled`
+                : msg("Pi has no shortlist. All models start shown."),
+            overrides: overrides > 0 ? msg`T3 overrides · ${{ overrides }}` : null,
+            reset: msg("Reset to Pi"),
+          }
+        : null,
+  };
+}
+
+type ModelFollow = ReturnType<typeof modelListPreferences>["follow"];
+
+export function modelFollowDetail(follow: NonNullable<ModelFollow>, resolve: M) {
+  return follow.overrides
+    ? `${resolve(follow.detail)} · ${resolve(follow.overrides)}`
+    : resolve(follow.detail);
 }
 
 export interface ProviderModelLists {
+  readonly follow?: ModelFollow;
   readonly models: ReadonlyArray<ServerProviderModel>;
   readonly hiddenModels: ReadonlyArray<string>;
   readonly favoriteModels: ReadonlyArray<string>;
@@ -99,7 +142,7 @@ export interface ProviderModelLists {
 
 /** Favorites, then the shown models, then the hidden ones, each in the saved order. */
 export function listProviderModels(
-  { models, hiddenModels, favoriteModels, modelOrder }: ProviderModelLists,
+  { models, hiddenModels, favoriteModels, modelOrder, follow }: ProviderModelLists,
   /** Keeps a model toggled on its own in its group: true for hidden. */
   held: ReadonlyMap<string, boolean>,
   filter: string,
@@ -116,6 +159,9 @@ export function listProviderModels(
     (model): ListedModel => ({
       model,
       hidden: !model.isCustom && hidden.has(model.slug),
+      ...(!model.isCustom && follow?.isOverridden(model.slug)
+        ? { overrideLabel: hidden.has(model.slug) ? msg("hidden in T3") : msg("shown in T3") }
+        : {}),
       group: favorites.has(model.slug)
         ? "favorite"
         : !model.isCustom && (held.get(model.slug) ?? hidden.has(model.slug))
@@ -127,11 +173,12 @@ export function listProviderModels(
     placed.filter((row) => row.group === group),
   );
   const builtIn = models.filter((model) => !model.isCustom);
-  const filterable = models.length > FILTER_THRESHOLD;
+  const filterable = models.length > FILTER_THRESHOLD || follow?.following === true;
   const needle = foldSearchText(filter.trim());
   const filtering = filterable && needle.length > 0;
   return {
     rows,
+    follow,
     /** The rows the filter leaves. */
     shown: filtering
       ? rows.filter(
@@ -268,12 +315,17 @@ export function providerModelLists({
   );
   const preferences = providerModelPreferences[instanceId];
   const customModels = readInstanceCustomModels(description.instance);
+  const models = providerModelsForDisplay(description.provider?.models, customModels);
   return {
     customModels,
     favorites,
-    models: providerModelsForDisplay(description.provider?.models, customModels),
-    hiddenModels: preferences?.hiddenModels ?? [],
-    modelOrder: preferences?.modelOrder ?? [],
+    models,
+    ...modelListPreferences(
+      description.row.driver,
+      preferences,
+      description.provider?.providerEnabledModels,
+      models,
+    ),
     // Older mobile builds saved a favorite under an alias of its model.
     favoriteModels: [
       ...new Set(
@@ -301,8 +353,22 @@ export const hideModelsPatch = (
   provider: ProviderInstanceId,
   models: ReadonlyArray<string>,
   hidden: boolean,
+  follow?: ModelFollow,
 ): ServerSettingsPatch => ({
-  setModelsHidden: models.map((model) => ({ provider, model, hidden })),
+  setModelsHidden: models.map((model) => ({
+    provider,
+    model,
+    hidden,
+    ...(follow?.following ? { providerHidden: follow.providerHidden(model) } : {}),
+  })),
+});
+
+export const followModelsPatch = (
+  provider: ProviderInstanceId,
+  action: boolean | "reset",
+): ServerSettingsPatch => ({
+  setProviderModelFollow:
+    action === "reset" ? { provider, reset: true } : { provider, enabled: action },
 });
 
 /** Asked before all are hidden: which ones were hidden before isn't kept. */

@@ -13,7 +13,8 @@ import {
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
+import * as FileSystem from "effect/FileSystem";
+import * as Queue from "effect/Queue";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -76,6 +77,7 @@ const PI_DEFAULT_MODEL: ServerProviderModel = {
 };
 
 interface PiDiscovery extends PiDiscoveredCommands {
+  readonly providerEnabledModels: ReadonlyArray<string>;
   readonly models: ReadonlyArray<ServerProviderModel>;
   /** Pi default runs Pi's active model, so it offers that model's options. */
   readonly defaultModelCapabilities: ServerProviderModel["capabilities"];
@@ -146,29 +148,24 @@ const makePiDiscoveryConnection = Effect.fnUntraced(function* (
   launchArgs: ReadonlyArray<string>,
   cwd?: string,
   textGenerationLaunch = false,
+  extensionPath?: string,
 ) {
   const launch = buildPiRpcLaunch({
     launchArgs,
     environment,
     mcpSession: undefined,
-    extensionPath: undefined,
+    extensionPath,
     ephemeral: true,
     disableExtensions: textGenerationLaunch,
     disableTools: textGenerationLaunch,
     shortLived: true,
   });
-  const connection = yield* makePiRpcConnection({
+  return yield* makePiRpcConnection({
     command: piSettings.binaryPath || "pi",
     args: launch.args,
     cwd,
     env: launch.env,
   });
-  yield* Stream.fromQueue(connection.events).pipe(
-    Stream.runDrain,
-    Effect.ignore,
-    Effect.forkScoped,
-  );
-  return connection;
 });
 
 // A failed response echoes Pi's own `command` field as the operation, so log only names we sent.
@@ -185,6 +182,28 @@ const PI_LOGGED_RPC_OPERATIONS = new Set([
 
 const PI_PROJECT_TRUST_ARGUMENTS = new Set(["--approve", "-a", "--no-approve", "-na"]);
 
+// Pi resolves patterns, aliases and thinking levels before session_start. Keep the
+// probe inline so packaged servers can load it even with --no-extensions.
+const scopeProbe = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-pi-scope-" });
+  const path = `${dir}/t3-scoped-models.mjs`;
+  yield* fs.writeFileString(
+    path,
+    `
+export default function (pi) {
+  pi.on("session_start", (_event, ctx) => {
+    const slugs = ctx.scopedModels?.map(({ model }) => model.provider + "/" + model.id);
+    if (slugs) ctx.ui.setStatus("t3-scoped-models", JSON.stringify(slugs));
+  });
+}
+`,
+  );
+  return path;
+}).pipe(Effect.orElseSucceed(() => undefined));
+
+const decodeScope = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)));
+
 const readPiInventory = Effect.fn("PiProviderStatus.readPiInventory")(function* (
   piSettings: PiSettings,
   environment: NodeJS.ProcessEnv,
@@ -192,13 +211,30 @@ const readPiInventory = Effect.fn("PiProviderStatus.readPiInventory")(function* 
   timeoutMs: number,
   cwd?: string,
 ) {
-  const connection = yield* makePiDiscoveryConnection(piSettings, environment, launchArgs, cwd);
+  const connection = yield* makePiDiscoveryConnection(
+    piSettings,
+    environment,
+    launchArgs,
+    cwd,
+    false,
+    yield* scopeProbe,
+  );
   const stateData = yield* connection.request({ type: "get_state" }, timeoutMs);
+  // RPC starts reading requests after session_start, so older versions without
+  // ctx.scopedModels never have to wait for a status they cannot send.
+  let scope: ReadonlyArray<string> = [];
+  while (true) {
+    const event = yield* Queue.poll(connection.events);
+    if (Option.isNone(event)) break;
+    if (recordString(event.value, "statusKey") === "t3-scoped-models") {
+      scope = Option.getOrElse(decodeScope(recordString(event.value, "statusText")), () => []);
+    }
+  }
   const modelsData = yield* connection.request({ type: "get_available_models" }, timeoutMs);
   const commandsData = yield* connection
     .request({ type: "get_commands" }, timeoutMs)
     .pipe(Effect.orElseSucceed(() => undefined));
-  return { stateData, modelsData, commandsData };
+  return { stateData, modelsData, commandsData, scope };
 }, Effect.scoped);
 
 // Text generation runs Pi with --no-extensions, so it cannot load models that an
@@ -251,7 +287,7 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
     }),
     Effect.forkScoped,
   );
-  const { stateData, modelsData, commandsData } = yield* readPiInventory(
+  const { stateData, modelsData, commandsData, scope } = yield* readPiInventory(
     piSettings,
     environment,
     launchArgs,
@@ -271,6 +307,7 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
     ),
   );
   const discoveredModels = yield* Effect.fromResult(parseDiscoveredModels(modelsData, stateData));
+  const enabled = new Set(scope);
   const { slashCommands, skills } = parsePiDiscoveredCommands(commandsData);
   const textGenerationModelSlugs = yield* Fiber.join(textGenerationModelSlugsFiber);
   // Pi lists only models of providers it holds credentials for, including extension, virtual and
@@ -279,6 +316,9 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
   const activeProvider = recordString(activeModel, "provider");
   const activeModelId = recordString(activeModel, "id");
   return {
+    providerEnabledModels: discoveredModels
+      .filter((model) => enabled.has(model.slug))
+      .map((model) => model.slug),
     models:
       textGenerationModelSlugs === undefined
         ? discoveredModels
@@ -440,7 +480,11 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
   environment: NodeJS.ProcessEnv = process.env,
   cwd?: string,
   compatibility: ProviderCompatibilityLookup = noCompatibilityPolicy,
-): Effect.fn.Return<ServerProviderDraft, never, ChildProcessSpawner.ChildProcessSpawner> {
+): Effect.fn.Return<
+  ServerProviderDraft,
+  never,
+  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
+> {
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   const fallbackModels = piModelsFromSettings(piSettings.customModels);
 
@@ -662,6 +706,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         ...(message === undefined ? {} : { message }),
       },
     }),
+    providerEnabledModels: discovery.providerEnabledModels,
     ...(discovery.textGenerationUnavailable ? { supportsTextGeneration: false } : {}),
   };
 });

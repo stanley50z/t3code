@@ -11,6 +11,7 @@ import {
 } from "@t3tools/client-runtime/provider-instance-settings";
 import {
   favoriteModelPatch,
+  followModelsPatch,
   forgetModelPatch,
   hideAllQuestion,
   hideModelsPatch,
@@ -153,7 +154,7 @@ function ProviderModels(props: {
   const saveCustomModels = (next: typeof lists.customModels) =>
     saveInstance(withCustomModels(description.instance, next));
   const hide = (slugs: ReadonlyArray<string>, hidden: boolean) =>
-    void write(hideModelsPatch(instanceId, slugs, hidden));
+    void write(hideModelsPatch(instanceId, slugs, hidden, lists.follow));
 
   return (
     <>
@@ -164,6 +165,10 @@ function ProviderModels(props: {
           query={query}
           onQuery={setQuery}
           listing={listing}
+          onFollow={(action) => {
+            setHeld(new Map());
+            void write(followModelsPatch(instanceId, action));
+          }}
           counts={providerModelCounts(lists.models, listing, m)}
           note={providerModelsNote(locks, driver, environment.label, listing.rows, m)}
           canHide={locks.lists === null}

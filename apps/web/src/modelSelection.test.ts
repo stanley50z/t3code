@@ -69,6 +69,36 @@ function settingsWithProviderInstances(): UnifiedSettings {
 }
 
 describe("instance-scoped model selection", () => {
+  it("keeps Pi default out of new choices until explicitly shown in T3", () => {
+    const instanceId = ProviderInstanceId.make("pi");
+    const pi = {
+      ...provider({
+        instanceId,
+        provider: ProviderDriverKind.make("pi"),
+        models: ["default", "a", "b"],
+      }),
+      providerEnabledModels: ["a"],
+    };
+    const entry = deriveProviderInstanceEntries([pi])[0]!;
+    const choices = (providerFollowShownModels: string[]) =>
+      getAppModelOptionsForInstance(
+        {
+          ...DEFAULT_UNIFIED_SETTINGS,
+          providerModelPreferences: {
+            [instanceId]: {
+              hiddenModels: ["a"],
+              modelOrder: [],
+              followProviderEnabledModels: true,
+              providerFollowShownModels,
+            },
+          },
+        },
+        entry,
+      ).map((model) => model.slug);
+    expect(choices([])).toEqual(["a"]);
+    expect(choices(["default"])).toEqual(["default", "a"]);
+  });
+
   it("falls back when the selected model is hidden", () => {
     const providers = [
       provider({

@@ -1,3 +1,4 @@
+import { providerModelVisibility } from "@t3tools/shared/serverSettings";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
@@ -264,9 +265,10 @@ export function resolveSelectableModelSelection(
   if (
     model &&
     !model.isCustom &&
-    config.settings?.providerModelPreferences?.[selection.instanceId]?.hiddenModels?.includes(
-      model.slug,
-    )
+    providerModelVisibility(
+      config.settings?.providerModelPreferences?.[selection.instanceId],
+      provider?.providerEnabledModels,
+    ).isHidden(model.slug)
   ) {
     return null;
   }
@@ -472,10 +474,10 @@ function computeModelOptions(
         }
       : undefined;
     const preferences = config?.settings?.providerModelPreferences?.[provider.instanceId];
-    const hiddenModels = new Set(preferences?.hiddenModels ?? []);
+    const { isHidden } = providerModelVisibility(preferences, provider.providerEnabledModels);
     const order = new Map((preferences?.modelOrder ?? []).map((slug, index) => [slug, index]));
     const models = provider.models.filter(
-      (model) => includeHidden || model.isCustom || !hiddenModels.has(model.slug),
+      (model) => includeHidden || model.isCustom || !isHidden(model.slug),
     );
     if (order.size > 0)
       models.sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity));
@@ -497,7 +499,7 @@ function computeModelOptions(
           ? {}
           : { supportedRuntimeModes: provider.supportedRuntimeModes }),
         ...(provider.iconUrl ? { providerIconUrl: provider.iconUrl } : {}),
-        isHidden: !model.isCustom && hiddenModels.has(model.slug),
+        isHidden: !model.isCustom && isHidden(model.slug),
         isDefault: model.isDefault === true,
         isLegacy: model.isLegacy === true,
         ...(model.notice ? { notice: model.notice } : {}),
@@ -532,9 +534,10 @@ function computeModelOptions(
     } else if (
       // A hidden model adds no row. Hidden models are saved by slug, also for a saved alias.
       model?.isCustom ||
-      !config?.settings?.providerModelPreferences?.[
-        fallbackModelSelection.instanceId
-      ]?.hiddenModels?.includes(slug)
+      !providerModelVisibility(
+        config?.settings?.providerModelPreferences?.[fallbackModelSelection.instanceId],
+        provider?.providerEnabledModels,
+      ).isHidden(slug)
     ) {
       const instanceConfig = config?.settings?.providerInstances[fallbackModelSelection.instanceId];
       const providerDriver =

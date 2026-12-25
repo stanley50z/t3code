@@ -37,6 +37,39 @@ describe("scheduledTaskDefaultModel", () => {
     ],
   } as unknown as ServerConfig;
 
+  it("skips a saved default outside the provider scope", () => {
+    const scoped = {
+      settings: {
+        ...config.settings,
+        providerModelPreferences: {
+          [codex]: { hiddenModels: [], modelOrder: [], followProviderEnabledModels: true },
+        },
+      },
+      providers: [{ ...config.providers[0]!, providerEnabledModels: ["environment-model"] }],
+    };
+    expect(
+      scheduledTaskDefaultModel(scoped, { id: projectId, defaultModelSelection: projectSelection }),
+    ).toEqual(config.settings.defaultModelSelection);
+    expect(
+      scheduledTaskDefaultModel(
+        {
+          settings: {
+            ...config.settings,
+            providerModelPreferences: {
+              [codex]: {
+                hiddenModels: ["project-model"],
+                modelOrder: [],
+                followProviderEnabledModels: true,
+              },
+            },
+          },
+          providers: [{ ...config.providers[0]!, providerEnabledModels: ["project-model"] }],
+        },
+        null,
+      ),
+    ).toEqual(projectSelection);
+  });
+
   it("prefers the project's configured model", () => {
     expect(
       scheduledTaskDefaultModel(config, { id: projectId, defaultModelSelection: projectSelection }),

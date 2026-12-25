@@ -22,6 +22,7 @@ import {
   fallbackTextGenerationModelSelection,
   modelFavoriteChanges,
   modelPreferencesMigrationPatch,
+  providerModelVisibility,
   resolveModelFavoriteSlug,
   resolveModelPreferences,
   isModelSelectionProviderEnabled,
@@ -31,6 +32,7 @@ import {
 } from "./serverSettings.ts";
 
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
+const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
@@ -605,6 +607,57 @@ describe("worktreesDirectory", () => {
 });
 
 describe("synchronized model preferences", () => {
+  it("follows refreshed Pi scopes while keeping manual choices and explicit overrides separate", () => {
+    const provider = ProviderInstanceId.make("pi_work");
+    const initial = { hiddenModels: ["a"], modelOrder: ["b", "a"] };
+    let settings = decodeServerSettings({ providerModelPreferences: { [provider]: initial } });
+    const write = (patch: ServerSettingsPatch) => {
+      settings = decodeServerSettings(
+        encodeServerSettings(applyServerSettingsPatch(settings, decodeServerSettingsPatch(patch))),
+      );
+    };
+    const hidden = (scope?: string[]) => {
+      const visibility = providerModelVisibility(
+        settings.providerModelPreferences?.[provider],
+        scope,
+      );
+      return ["default", "a", "b", "new"].filter(visibility.isHidden);
+    };
+    expect(hidden(["a"])).toEqual(["a"]);
+    write({ setProviderModelFollow: { provider, enabled: true } });
+    expect(hidden()).toEqual([]);
+    expect(hidden([])).toEqual([]);
+    expect(hidden(["a"])).toEqual(["default", "b", "new"]);
+    write({
+      setModelsHidden: [
+        { provider, model: "a", hidden: true, providerHidden: false },
+        { provider, model: "default", hidden: false, providerHidden: true },
+      ],
+    });
+    expect(hidden(["a", "new"])).toEqual(["a", "b"]);
+    expect(
+      providerModelVisibility(settings.providerModelPreferences?.[provider], ["a", "new"])
+        .overrideCount,
+    ).toBe(2);
+    expect(
+      providerModelVisibility(settings.providerModelPreferences?.[provider], ["b"]).overrideCount,
+    ).toBe(1);
+    expect(
+      providerModelVisibility(settings.providerModelPreferences?.[provider], []).overrideCount,
+    ).toBe(1);
+    expect(hidden(["b"])).toEqual(["a", "new"]);
+    write({ setModelsHidden: [{ provider, model: "a", hidden: false, providerHidden: false }] });
+    expect(hidden(["b"])).toEqual(["a", "new"]);
+    expect(hidden(["a"])).toEqual(["b", "new"]);
+    write({ setProviderModelFollow: { provider, enabled: false } });
+    expect(hidden(["a"])).toEqual(["a"]);
+    write({ setProviderModelFollow: { provider, enabled: true } });
+    expect(hidden(["a"])).toEqual(["b", "new"]);
+    write({ setProviderModelFollow: { provider, reset: true } });
+    expect(hidden(["a"])).toEqual(["default", "b", "new"]);
+    expect(settings.providerModelPreferences?.[provider]).toMatchObject(initial);
+  });
+
   const provider = ProviderInstanceId.make("codex_work");
   const legacy = {
     favorites: [{ provider, model: "sol" }],

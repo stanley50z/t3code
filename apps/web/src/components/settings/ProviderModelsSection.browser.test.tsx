@@ -1,5 +1,7 @@
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { type ComponentProps } from "react";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { type ComponentProps, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import "~/index.css";
@@ -17,11 +19,11 @@ function section(props: Partial<ComponentProps<typeof ProviderModelsSection>>) {
       models={[]}
       customModels={[]}
       canManageCustomModels
-      hiddenModels={[]}
+      preferences={undefined}
+      providerEnabledModels={undefined}
       favoriteModels={[]}
-      modelOrder={[]}
       onChange={async () => true}
-      onHiddenModelsChange={() => {}}
+      onVisibilityChange={() => {}}
       onFavoriteModelsChange={() => {}}
       onToggleFavorite={() => {}}
       onModelOrderChange={() => {}}
@@ -29,6 +31,48 @@ function section(props: Partial<ComponentProps<typeof ProviderModelsSection>>) {
     />
   );
 }
+
+it("follows Pi without removing hidden rows and resets individual and bulk overrides", async () => {
+  const instanceId = ProviderInstanceId.make("pi_work");
+  function Models() {
+    const [settings, setSettings] = useState(DEFAULT_SERVER_SETTINGS);
+    return section({
+      instanceId,
+      driverKind: ProviderDriverKind.make("pi"),
+      models: ["default", "demo/a", "demo/b"].map((slug) => ({
+        slug,
+        name: slug,
+        isCustom: false,
+        capabilities: null,
+      })),
+      preferences: settings.providerModelPreferences?.[instanceId],
+      providerEnabledModels: ["demo/a"],
+      onVisibilityChange: (patch) =>
+        setSettings((current) => applyServerSettingsPatch(current, patch)),
+    });
+  }
+  await using screen = await render(<Models />);
+  const follow = screen.getByRole("switch", { name: "Follow Pi's enabled models" });
+  const showDefault = screen.getByRole("switch", { name: "Show default in the model picker" });
+  const showA = screen.getByRole("switch", { name: "Show demo/a in the model picker" });
+  await expect.element(follow).not.toBeChecked();
+  await userEvent.click(follow);
+  await expect.element(showDefault).not.toBeChecked();
+  await expect.element(showA).toBeChecked();
+  await userEvent.click(showDefault);
+  await expect.element(screen.getByText("shown in T3")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Disable all" }));
+  await expect.element(showA).not.toBeChecked();
+  await expect.element(screen.getByText("hidden in T3")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Enable all" }));
+  await expect.element(showDefault).toBeChecked();
+  const reset = screen.getByRole("button", { name: "Reset to Pi" });
+  await userEvent.click(reset);
+  await expect.element(showDefault).not.toBeChecked();
+  await expect.element(reset).not.toBeInTheDocument();
+  await userEvent.click(follow);
+  await expect.element(showDefault).toBeChecked();
+});
 
 it("keeps custom model drafts until they save, so a failed save can be retried", async () => {
   const saves: Array<(saved: boolean) => void> = [];

@@ -100,7 +100,11 @@ import { foldSearchText } from "@t3tools/shared/path";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
+import {
+  providerModelVisibility,
+  resolveModelFavoriteSlug,
+  type InstanceModelPreferences,
+} from "@t3tools/shared/serverSettings";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
 import { fileChangeOperation } from "@t3tools/shared/toolActivity";
@@ -385,17 +389,16 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
 const FULL_CATALOG_DRIVERS: ReadonlySet<string> = new Set(["codex", "claudeAgent", "muse"]);
 const LISTED_MODEL_LIMIT = 8;
 
-type ModelPreferences =
-  | { readonly hiddenModels: ReadonlyArray<string>; readonly modelOrder: ReadonlyArray<string> }
-  | undefined;
+type ModelPreferences = InstanceModelPreferences | undefined;
 
 /** The models the user has not hidden, in their chosen order. */
 function visibleModels(provider: ServerProvider, preferences: ModelPreferences) {
+  const { isHidden } = providerModelVisibility(preferences, provider.providerEnabledModels);
   const order = preferences?.modelOrder ?? [];
   const rank = new Map(order.map((slug, index) => [slug, index]));
   const rankOf = (model: ServerProviderModel) => rank.get(model.slug) ?? order.length;
   return provider.models
-    .filter((model) => model.isCustom || !preferences?.hiddenModels?.includes(model.slug))
+    .filter((model) => model.isCustom || !isHidden(model.slug))
     .toSorted((a, b) => rankOf(a) - rankOf(b));
 }
 
@@ -1729,8 +1732,13 @@ const make = Effect.gen(function* () {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
-    const selection = resolveProjectSettings(settings, project.id, project).settings
-      .defaultModelSelection;
+    const selection = resolveProjectSettings(
+      settings,
+      project.id,
+      project,
+      undefined,
+      yield* providerRegistry.getProviders,
+    ).settings.defaultModelSelection;
     if (selection === null)
       return yield* failure(
         "invalid_request",

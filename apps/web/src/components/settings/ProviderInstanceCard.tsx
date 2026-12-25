@@ -63,7 +63,11 @@ import {
 } from "@t3tools/contracts/providerInstance";
 import type { SecretReference } from "@t3tools/contracts/secretReference";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import { resolveProviderInstanceEnabled } from "@t3tools/contracts/settings";
+import {
+  resolveProviderInstanceEnabled,
+  type ServerSettingsPatch,
+} from "@t3tools/contracts/settings";
+import type { InstanceModelPreferences } from "@t3tools/shared/serverSettings";
 
 import {
   readInstanceCustomModels,
@@ -565,13 +569,9 @@ interface ProviderInstanceCardProps {
   readonly headerAction?: ReactNode | undefined;
   readonly setup?: ReactNode;
   readonly runtime?: ReactNode;
-  readonly hiddenModels: ReadonlyArray<string>;
+  readonly modelPreferences: InstanceModelPreferences | undefined;
   readonly favoriteModels: ReadonlyArray<string>;
-  readonly modelOrder: ReadonlyArray<string>;
-  readonly onHiddenModelsChange: (
-    next: ReadonlyArray<string>,
-    affectedModels: ReadonlyArray<string>,
-  ) => void;
+  readonly onVisibilityChange: (patch: ServerSettingsPatch) => void;
   readonly onFavoriteModelsChange: (next: ReadonlyArray<string>) => void;
   readonly onToggleFavorite: (model: string) => void;
   readonly onModelOrderChange: (next: ReadonlyArray<string>) => void;
@@ -639,10 +639,9 @@ export function ProviderInstanceCard({
   headerAction,
   setup,
   runtime,
-  hiddenModels,
+  modelPreferences,
   favoriteModels,
-  modelOrder,
-  onHiddenModelsChange,
+  onVisibilityChange,
   onFavoriteModelsChange,
   onToggleFavorite,
   onModelOrderChange,
@@ -1299,11 +1298,11 @@ export function ProviderInstanceCard({
               driverKind={driverKind}
               models={modelsForDisplay}
               customModels={customModels}
-              hiddenModels={hiddenModels}
+              preferences={modelPreferences}
+              providerEnabledModels={liveProvider?.providerEnabledModels}
               favoriteModels={favoriteModels}
-              modelOrder={modelOrder}
               onChange={updateCustomModels}
-              onHiddenModelsChange={onHiddenModelsChange}
+              onVisibilityChange={onVisibilityChange}
               onFavoriteModelsChange={onFavoriteModelsChange}
               onToggleFavorite={onToggleFavorite}
               onModelOrderChange={onModelOrderChange}

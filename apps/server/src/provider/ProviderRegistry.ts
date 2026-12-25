@@ -477,6 +477,11 @@ export const mergeProviderSnapshot = (
     ...(savedAccount?.status === "ready" ? nextWithoutMessage : nextProvider),
     ...savedAccount,
     models,
+    ...(nextProvider.providerEnabledModels === undefined &&
+    previousProvider.providerEnabledModels !== undefined &&
+    shouldRetainMissingProviderModels(nextProvider)
+      ? { providerEnabledModels: previousProvider.providerEnabledModels }
+      : {}),
     ...(retainsReadyCatalog(
       previousProvider,
       nextProvider,

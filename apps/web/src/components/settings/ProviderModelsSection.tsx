@@ -3,6 +3,8 @@ import { T, useGT, useMessages } from "gt-react";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
+import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
+import type { InstanceModelPreferences } from "@t3tools/shared/serverSettings";
 import {
   customModelPlaceholder,
   customModelSlugProblem,
@@ -10,6 +12,10 @@ import {
 } from "@t3tools/client-runtime/custom-model-editor";
 import {
   describeModelCapabilities,
+  followModelsPatch,
+  hideModelsPatch,
+  modelListPreferences,
+  modelFollowDetail,
   type ListedModel,
   listProviderModels,
   moveProviderModel,
@@ -25,21 +31,6 @@ import { Switch } from "../ui/switch";
 import { CustomModelEditor } from "./CustomModelEditor";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-function nextHiddenModelsForBulkToggle(
-  models: ReadonlyArray<Pick<ServerProviderModel, "slug" | "isCustom">>,
-  hiddenModels: ReadonlyArray<string>,
-): string[] {
-  const builtInSlugs = models.filter((model) => !model.isCustom).map((model) => model.slug);
-  const builtInSlugSet = new Set(builtInSlugs);
-  const allBuiltInModelsHidden = builtInSlugs.every((slug) => hiddenModels.includes(slug));
-
-  if (allBuiltInModelsHidden) {
-    return hiddenModels.filter((slug) => !builtInSlugSet.has(slug));
-  }
-
-  return [...new Set([...hiddenModels, ...builtInSlugs])];
-}
-
 interface ProviderModelsSectionProps {
   readonly instanceId: ProviderInstanceId;
   readonly driverKind: ProviderDriverKind | null;
@@ -47,15 +38,12 @@ interface ProviderModelsSectionProps {
   readonly customModels: ReadonlyArray<CustomModelDefinition>;
   readonly canManageCustomModels: boolean;
   readonly canWritePreferences?: boolean;
-  readonly hiddenModels: ReadonlyArray<string>;
+  readonly preferences: InstanceModelPreferences | undefined;
+  readonly providerEnabledModels: ReadonlyArray<string> | undefined;
   readonly favoriteModels: ReadonlyArray<string>;
-  readonly modelOrder: ReadonlyArray<string>;
   /** Resolves true once the custom models are saved. */
   readonly onChange: (next: ReadonlyArray<CustomModelDefinition>) => Promise<boolean>;
-  readonly onHiddenModelsChange: (
-    next: ReadonlyArray<string>,
-    affectedModels: ReadonlyArray<string>,
-  ) => void;
+  readonly onVisibilityChange: (patch: ServerSettingsPatch) => void;
   readonly onFavoriteModelsChange: (next: ReadonlyArray<string>) => void;
   readonly onToggleFavorite: (model: string) => void;
   readonly onModelOrderChange: (next: ReadonlyArray<string>) => void;
@@ -68,11 +56,11 @@ export function ProviderModelsSection({
   customModels,
   canManageCustomModels,
   canWritePreferences = true,
-  hiddenModels,
+  preferences,
+  providerEnabledModels,
   favoriteModels,
-  modelOrder,
   onChange,
-  onHiddenModelsChange,
+  onVisibilityChange,
   onFavoriteModelsChange,
   onToggleFavorite,
   onModelOrderChange,
@@ -94,8 +82,14 @@ export function ProviderModelsSection({
   const [heldPlacements, setHeldPlacements] = useState<ReadonlyMap<string, boolean>>(
     () => new Map(),
   );
+  const { hiddenModels, modelOrder, follow } = modelListPreferences(
+    driverKind,
+    preferences,
+    providerEnabledModels,
+    models,
+  );
   const listing = listProviderModels(
-    { models, hiddenModels, favoriteModels, modelOrder },
+    { models, hiddenModels, favoriteModels, modelOrder, follow },
     heldPlacements,
     filter,
   );
@@ -186,10 +180,12 @@ export function ProviderModelsSection({
     setHeldPlacements((current) =>
       current.has(slug) ? current : new Map(current).set(slug, wasHidden),
     );
-    onHiddenModelsChange(
-      hidden ? [...hiddenModels, slug] : hiddenModels.filter((model) => model !== slug),
-      [slug],
-    );
+    onVisibilityChange(hideModelsPatch(instanceId, [slug], hidden, follow));
+  };
+
+  const changeFollow = (action: boolean | "reset") => {
+    setHeldPlacements(new Map());
+    onVisibilityChange(followModelsPatch(instanceId, action));
   };
 
   const handleToggleFavorite = (slug: string) => {
@@ -224,6 +220,7 @@ export function ProviderModelsSection({
         key={`${instanceId}:${model.slug}`}
         model={model}
         isHidden={row.hidden}
+        overrideLabel={row.overrideLabel ? m(row.overrideLabel) : null}
         isFavorite={group === "favorite"}
         canMoveUp={!isFiltering && rows[index - 1]?.group === group}
         canMoveDown={!isFiltering && rows[index + 1]?.group === group}
@@ -244,6 +241,32 @@ export function ProviderModelsSection({
 
   return (
     <div className="lg:flex lg:h-full lg:min-h-0 lg:flex-col">
+      {follow ? (
+        <div className="mb-3 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium">{m(follow.label)}</div>
+            <div className="text-xs text-muted-foreground">{modelFollowDetail(follow, m)}</div>
+          </div>
+          {follow.overrides ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost-muted"
+              disabled={!canWritePreferences}
+              onClick={() => changeFollow("reset")}
+            >
+              {m(follow.reset)}
+            </Button>
+          ) : null}
+          <Switch
+            size="sm"
+            aria-label={m(follow.label)}
+            checked={follow.following}
+            disabled={!canWritePreferences}
+            onCheckedChange={changeFollow}
+          />
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {showFilter ? (
           <Input
@@ -269,11 +292,16 @@ export function ProviderModelsSection({
               type="button"
               size="xs"
               variant="ghost-muted"
+              disabled={!canWritePreferences}
               onClick={() => {
                 setHeldPlacements(new Map());
-                onHiddenModelsChange(
-                  nextHiddenModelsForBulkToggle(models, hiddenModels),
-                  builtInModels.map((model) => model.slug),
+                onVisibilityChange(
+                  hideModelsPatch(
+                    instanceId,
+                    builtInModels.map((model) => model.slug),
+                    !allBuiltInModelsHidden,
+                    follow,
+                  ),
                 );
               }}
             >
@@ -401,6 +429,7 @@ export function ProviderModelsSection({
 const ProviderModelRow = memo(function ProviderModelRow({
   model,
   isHidden,
+  overrideLabel,
   isFavorite,
   canMoveUp,
   canMoveDown,
@@ -416,6 +445,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
 }: {
   readonly model: ServerProviderModel;
   readonly isHidden: boolean;
+  readonly overrideLabel: string | null;
   readonly isFavorite: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
@@ -489,6 +519,9 @@ const ProviderModelRow = memo(function ProviderModelRow({
             </code>
           ) : null}
         </SharedTooltipTrigger>
+        {overrideLabel ? (
+          <span className="shrink-0 text-2xs text-muted-foreground">{overrideLabel}</span>
+        ) : null}
         {model.isCustom ? (
           <span className="shrink-0 text-2xs text-muted-foreground/70">
             {gt({ context: "badge, user-added model" })`custom`}

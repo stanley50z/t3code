@@ -143,7 +143,13 @@ const make = Effect.gen(function* () {
     const current = yield* settings.getSettings.pipe(
       Effect.mapError(failed("Could not read settings")),
     );
-    return resolveProjectSettings(current, projectId, project.value).settings;
+    return resolveProjectSettings(
+      current,
+      projectId,
+      project.value,
+      undefined,
+      yield* providers.getProviders,
+    ).settings;
   });
 
   const projectIdOf = Effect.fn("WorkflowAgentThreads.projectIdOf")(function* (project: string) {

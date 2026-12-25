@@ -48,6 +48,7 @@ const createRows = () =>
         left.row.model === right.row.model &&
         left.row.group === right.row.group &&
         left.row.hidden === right.row.hidden &&
+        left.row.overrideLabel === right.row.overrideLabel &&
         left.index === right.index &&
         left.count === right.count,
     },
@@ -181,6 +182,7 @@ function ModelRowContent(props: ModelListProps & { readonly place: Place }) {
   const canMove = canHide && !listing.filtering && !hidden && count > 1;
   const favorite = group === "favorite";
   const details = [
+    ...(row.overrideLabel ? [m(row.overrideLabel)] : []),
     ...(model.name === model.slug ? [] : [model.slug]),
     ...describeModelCapabilities(model, listing.flagMissingReasoning, m),
     ...(model.isCustom ? [m(msg({ context: "badge, user-added model" })`custom`)] : []),

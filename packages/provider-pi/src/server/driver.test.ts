@@ -49,6 +49,8 @@ const personalSkill = {
   sourceInfo: { scope: "user", path: "/home/.pi/agent/skills/personal/SKILL.md" },
 };
 
+const isStatusProbe = (cwd: string | undefined) => /[\\/]pi-status-probe$/.test(cwd ?? "");
+
 const makePiSpawner = Effect.fnUntraced(function* (
   discovery: { readonly state?: unknown; readonly models?: ReadonlyArray<unknown> } = {},
 ) {
@@ -83,7 +85,7 @@ const makePiSpawner = Effect.fnUntraced(function* (
               ? {
                   commands: [
                     personalSkill,
-                    ...(cwd?.endsWith("/pi-status-probe")
+                    ...(isStatusProbe(cwd)
                       ? []
                       : [
                           {
@@ -180,10 +182,7 @@ it.layer(layerTest)("PiDriver workspace discovery", (it) => {
       // Discovery processes are stopped as soon as they answer, so neither may start Pi's
       // network refresh at launch.
       assert.isFalse(launches.some((launch) => launch.options.cwd === "/machine"));
-      for (const isLaunch of [
-        (cwd: string | undefined) => cwd?.endsWith("/pi-status-probe") === true,
-        (cwd: string | undefined) => cwd === "/first",
-      ]) {
+      for (const isLaunch of [isStatusProbe, (cwd: string | undefined) => cwd === "/first"]) {
         const discovery = launches.find(
           (launch) => isLaunch(launch.options.cwd) && launch.args.includes("--mode"),
         );

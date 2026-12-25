@@ -8,6 +8,7 @@ import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveReportedProviderEnabled, type ServerSettings } from "@t3tools/contracts/settings";
 import { normalizeSelectionOptions } from "@t3tools/shared/model";
+import { providerModelVisibility } from "@t3tools/shared/serverSettings";
 import {
   resolveProjectSettings,
   type LegacyProjectSettingsFields,
@@ -46,11 +47,14 @@ export function scheduledTaskDefaultModel(
     provider.installed &&
     provider.auth.status !== "unauthenticated" &&
     provider.availability !== "unavailable";
-  const hiddenModels = (provider: ServerProvider) =>
-    new Set(settings.providerModelPreferences?.[provider.instanceId]?.hiddenModels ?? []);
+  const visibility = (provider: ServerProvider) =>
+    providerModelVisibility(
+      settings.providerModelPreferences?.[provider.instanceId],
+      provider.providerEnabledModels,
+    );
 
-  const configured = resolveProjectSettings(settings, projectId, project).settings
-    .defaultModelSelection;
+  const configured = resolveProjectSettings(settings, projectId, project, undefined, providers)
+    .settings.defaultModelSelection;
   let hiddenDefaultInstanceId: ModelSelection["instanceId"] | null = null;
   for (const selection of [configured, settings.defaultModelSelection]) {
     if (!selection) continue;
@@ -58,7 +62,7 @@ export function scheduledTaskDefaultModel(
     if (!provider || !runnable(provider)) continue;
     const model = findModel(provider, selection.model);
     if (model?.isLegacy || (!model && provider.driver === "antigravity")) continue;
-    if (!model?.isCustom && hiddenModels(provider).has(model?.slug ?? selection.model)) {
+    if (!model?.isCustom && visibility(provider).isHidden(model?.slug ?? selection.model)) {
       hiddenDefaultInstanceId ??= provider.instanceId;
       continue;
     }
@@ -67,10 +71,10 @@ export function scheduledTaskDefaultModel(
 
   const listed = providers.filter(runnable).flatMap((provider) => {
     const preferences = settings.providerModelPreferences?.[provider.instanceId];
-    const hidden = hiddenModels(provider);
+    const { isHidden } = visibility(provider);
     const order = new Map((preferences?.modelOrder ?? []).map((slug, index) => [slug, index]));
     return provider.models
-      .filter((model) => !model.isLegacy && (model.isCustom || !hidden.has(model.slug)))
+      .filter((model) => !model.isLegacy && (model.isCustom || !isHidden(model.slug)))
       .sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity))
       .map((model) => ({ instanceId: provider.instanceId, model }));
   });

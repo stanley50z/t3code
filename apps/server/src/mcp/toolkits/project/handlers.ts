@@ -513,6 +513,10 @@ const launchesThread = McpToolAccess.startsThreads(
       } else {
         workspaceStrategy = input.workspaceStrategy;
       }
+      const projectProviders =
+        replaying || project === undefined
+          ? []
+          : yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;
       const projectSettings =
         replaying || project === undefined
           ? undefined
@@ -520,7 +524,9 @@ const launchesThread = McpToolAccess.startsThreads(
               Effect.flatMap((settings) => settings.getSettings),
               Effect.mapError(unavailable),
               Effect.map(
-                (settings) => resolveProjectSettings(settings, projectId, project).settings,
+                (settings) =>
+                  resolveProjectSettings(settings, projectId, project, undefined, projectProviders)
+                    .settings,
               ),
             );
       let validatedModelSelection = input.modelSelection;
@@ -642,9 +648,7 @@ const launchesThread = McpToolAccess.startsThreads(
           ? resolveNewThreadModelSelection({
               defaultSelection: projectDefaults.defaultModelSelection,
               fallbackSelection: projectDefaults.fallbackModelSelection,
-              providers: yield* ProviderRegistry.ProviderRegistry.pipe(
-                Effect.flatMap((registry) => registry.getProviders),
-              ),
+              providers: projectProviders,
               settings: projectDefaults,
               projectId,
               now: DateTime.toEpochMillis(yield* DateTime.now),
