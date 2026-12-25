@@ -12,7 +12,12 @@ function answer(event) {
     // A real button already turns Enter and Space into clicks.
     if (option.matches("button") || event.repeat || event.isComposing) return;
     if (event.key !== "Enter" && event.key !== " ") return;
-  } else if (event.button !== 0) return;
+  } else {
+    if (event.button !== 0) return;
+    // A drag that selects an option's text also ends in a click; that quotes, not answers.
+    const selection = getSelection();
+    if (selection && !selection.isCollapsed && selection.containsNode(target, true)) return;
+  }
   event.preventDefault();
   const message = {
     jsonrpc: "2.0",

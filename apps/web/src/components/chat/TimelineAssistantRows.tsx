@@ -24,6 +24,7 @@ import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { ThreadFindTimelineContext } from "./ThreadFindProvider";
+import type { HtmlRenderCite } from "../files/BrowserDocumentFrame";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
@@ -120,7 +121,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
                 />
               ) : (
                 <div key={part.id} className="-mx-1 my-3 first:mt-0 last:mb-0">
-                  <HtmlRenderTimelineRow row={part} />
+                  <HtmlRenderTimelineRow row={part} itemKey={row.id} />
                 </div>
               ),
             )}
@@ -443,17 +444,33 @@ export function ProposedPlanTimelineRow({
 
 export function HtmlRenderTimelineRow({
   row,
+  itemKey = row.id,
 }: {
   row: Extract<TimelineRow, { kind: "html-render" }>;
+  /** The list row holding this page: its reply when the page sits inside one. */
+  itemKey?: string;
 }) {
   const ctx = use(TimelineRowCtx);
   const active = use(ThreadFindTimelineContext)?.activeFindMatch?.entryId === row.id;
   const { onAppFullscreenChange } = ctx;
   const onFullscreenChange = (fullscreen: boolean) => onAppFullscreenChange(row.id, fullscreen);
   const { threadRef } = ctx;
-  const selectionAction = (action: typeof ctx.onCiteAssistantText) =>
+  const selectionAction = (action: typeof ctx.onAskAssistantTextInSideChat) =>
     threadRef && action
       ? (text: string) => action(htmlRenderCitation(threadRef, row.id, text))
+      : undefined;
+  const { onCiteAssistantText } = ctx;
+  const cite: HtmlRenderCite | undefined =
+    threadRef && onCiteAssistantText
+      ? (text, phrase) =>
+          onCiteAssistantText(
+            {
+              ...htmlRenderCitation(threadRef, row.id, text),
+              ...(phrase ? { comment: phrase.comment } : {}),
+            },
+            undefined,
+            phrase?.send,
+          )
       : undefined;
 
   if (ctx.renderHtmlRender) {
@@ -463,14 +480,14 @@ export function HtmlRenderTimelineRow({
     <div className="html-preview-lane relative min-w-0 px-1">
       <AssistantCitationSource
         messageId={MessageId.make(row.id)}
-        itemKey={row.id}
+        itemKey={itemKey}
         {...(ctx.threadRef ? { threadRef: ctx.threadRef } : {})}
         request={ctx.citationRequest}
         listRef={ctx.listRef}
         textInFrame
       >
         <HtmlRenderFrame
-          onCite={selectionAction(ctx.onCiteAssistantText)}
+          onCite={cite}
           onAskInSideChat={selectionAction(ctx.onAskAssistantTextInSideChat)}
           key={row.htmlRender.attachmentId}
           environmentId={ctx.activeThreadEnvironmentId}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isHtmlAnswerCode,
   htmlRenderFrameHeight,
   htmlRenderFitHeight,
   injectHtmlRenderBootstrap,
@@ -183,6 +184,11 @@ describe("readHtmlRenderImageRequest", () => {
       ).toEqual({ images: [{ src: generic, name: "Image" }], index: 0 });
     }
   });
+});
+
+it("accepts nested answer codes and nothing that is not a code", () => {
+  expect(["1.a", "4.1.a", "2.10.3.B"].every(isHtmlAnswerCode)).toBe(true);
+  expect(["4.1", "a.1", "1.ab", "1..a", "send 1.a"].some(isHtmlAnswerCode)).toBe(false);
 });
 
 describe("htmlRenderFromToolItem", () => {

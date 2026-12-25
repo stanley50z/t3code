@@ -23,7 +23,11 @@ import {
   decodeComposerContextFragment,
 } from "@t3tools/shared/composerContextClipboard";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
-import { injectHtmlRenderBootstrap } from "@t3tools/shared/htmlRender";
+import { collectAssistantCitations } from "@t3tools/shared/assistantCitations";
+import {
+  HTML_RENDER_SELECTION_SCRIPT,
+  injectHtmlRenderBootstrap,
+} from "@t3tools/shared/htmlRender";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -566,11 +570,14 @@ it("HTML choices replace the draft selection, leave a space and undo separately 
   };
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
   const html = injectHtmlRenderBootstrap(`<!doctype html><html><body>
+    <p>Compare the options below.</p>
     <button data-t3-answer="1.a">1.a <span>First option</span></button>
     <button data-t3-answer="1.b">1.b <span>Alternative</span></button>
     <table><tr data-t3-answer="2.b" role="button" tabindex="0"><td>2.b</td><td>Second option</td></tr></table>
   </body></html>`);
-  const relativeUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  const relativeUrl = URL.createObjectURL(
+    new Blob([html, HTML_RENDER_SELECTION_SCRIPT], { type: "text/html" }),
+  );
   using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(relativeUrl) };
   using _asset = answerRpc(WS_METHODS.assetsCreateUrl, () =>
     Effect.succeed({ relativeUrl, expiresAt: Number.MAX_SAFE_INTEGER }),
@@ -614,6 +621,39 @@ it("HTML choices replace the draft selection, leave a space and undo separately 
   await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
   await expect.element(editor).toHaveTextContent("1.a");
   expect(editor.element().textContent).toBe("1.a ");
+  await userEvent.tripleClick(frame.getByText("Compare the options below."));
+  // This suite has no app stylesheet, so the next page covers the frame's menu; click it directly.
+  const cite = page.getByRole("button", { name: "Cite selection in composer" });
+  await expect.element(cite).toBeVisible();
+  cite.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  const comment = page.getByLabelText("Comment on selected text");
+  await expect.element(comment).toHaveFocus();
+  await userEvent.keyboard("Explain this{Enter}");
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  await vi.waitFor(() => {
+    const [quote] = collectAssistantCitations(readComposerDraftPrompt(threadRef) ?? "");
+    expect(quote?.citation).toMatchObject({
+      messageId: "choices",
+      text: expect.stringContaining("Compare the options below."),
+      comment: "Explain this",
+    });
+  });
+  const option = frame.getByText("Alternative");
+  await userEvent.dragAndDrop(option, option, {
+    sourcePosition: { x: 0, y: 5 },
+    targetPosition: { x: 50, y: 5 },
+  });
+  const explain = page.getByRole("button", { name: "explain", exact: true });
+  await expect.element(explain).toBeVisible();
+  explain.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await vi.waitFor(() => {
+    const draft = readComposerDraftPrompt(threadRef) ?? "";
+    expect(collectAssistantCitations(draft)[1]?.citation).toMatchObject({
+      text: expect.stringContaining("Alter"),
+      comment: "explain",
+    });
+    expect(draft).not.toContain("1.b ");
+  });
   expect(dispatchedCommands().map((command) => command.type)).not.toContain("message.dispatch");
 });
 

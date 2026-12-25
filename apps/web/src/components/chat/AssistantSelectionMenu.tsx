@@ -52,24 +52,6 @@ export function AssistantSelectionMenu({
         }
       }}
     >
-      {onCitePhrase && quickPhrases.length > 0 ? (
-        <div className="flex flex-wrap gap-1">
-          {quickPhrases.map((phrase) => (
-            <Button
-              key={phrase}
-              type="button"
-              size="xs"
-              variant="outline"
-              className="max-w-40"
-              title={phrase}
-              disabled={tooLong || phrase.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
-              onClick={(event) => onCitePhrase(phrase, event.ctrlKey || event.metaKey)}
-            >
-              <span className="truncate">{phrase}</span>
-            </Button>
-          ))}
-        </div>
-      ) : null}
       <div className="flex flex-wrap gap-0.5">
         {onCite ? (
           <Button
@@ -109,6 +91,26 @@ export function AssistantSelectionMenu({
           </Button>
         ) : null}
       </div>
+      {onCitePhrase && quickPhrases.length > 0 ? (
+        // Above Cite on screen, after it for Tab: Cite stays the first stop from the selection.
+        <div className="order-first flex flex-wrap gap-1">
+          {quickPhrases.map((phrase) => (
+            <Button
+              key={phrase}
+              data-quote-phrase
+              type="button"
+              size="xs"
+              variant="outline"
+              className="max-w-40"
+              title={phrase}
+              disabled={tooLong || phrase.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
+              onClick={(event) => onCitePhrase(phrase, event.ctrlKey || event.metaKey)}
+            >
+              <span className="truncate">{phrase}</span>
+            </Button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

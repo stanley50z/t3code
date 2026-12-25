@@ -130,7 +130,7 @@ export function AssistantSelectionToolbar({
     toolbar.style.left = "0px";
     toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
     const cite = citeButtonRef.current;
-    const firstAction = toolbar.querySelector("button");
+    const firstAction = toolbar.querySelector<HTMLElement>("[data-quote-phrase]") ?? cite;
     const position = resolveSelectionToolbarPosition({
       ...selection.placement,
       release: onCite ? (selection.placement.release ?? null) : null,

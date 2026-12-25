@@ -368,11 +368,17 @@ function FileDocument(props: {
   );
 }
 
+/** Cites a page's selected text; a quote quick phrase supplies the comment and may send. */
+export type HtmlRenderCite = (
+  text: string,
+  phrase?: { readonly comment: string; readonly send: boolean },
+) => boolean;
+
 /** Keep the initial URL while mounted; re-signing must not reload the page. */
 export function HtmlRenderDocument(props: {
   readonly onSelectionHandled?: () => void;
   readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
-  readonly onCite?: ((text: string) => boolean) | undefined;
+  readonly onCite?: HtmlRenderCite | undefined;
   readonly src: string;
   readonly title: string;
   readonly frameRef?: React.RefObject<HTMLIFrameElement | null>;
@@ -678,6 +684,14 @@ export function HtmlRenderDocument(props: {
           }}
           tooLong={!!tooLong}
           onCite={selectionAction(props.onCite)}
+          onCitePhrase={
+            props.onCite &&
+            ((comment, send) => {
+              if (!selection || !props.onCite?.(selection.text, { comment, send })) return;
+              setSelection(null);
+              props.onSelectionHandled?.();
+            })
+          }
           onAskInSideChat={selectionAction(props.onAskInSideChat)}
           dismiss={() => setSelection(null)}
         />

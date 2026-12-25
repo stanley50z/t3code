@@ -17,7 +17,7 @@ import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
 
-import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
+import { type HtmlRenderCite, HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { readRenderHeights, rememberRenderHeight, renderHeightKey } from "./htmlRenderHeights";
@@ -29,6 +29,8 @@ const MIN_URL_LIFE_MS = 5 * 60_000;
 
 function previewSrc(url: string, fullscreen: boolean) {
   const src = new URL(url, window.location.href);
+  // Only the asset route reads these; a blob URL with a query no longer resolves.
+  if (src.protocol !== "http:" && src.protocol !== "https:") return src.href;
   src.searchParams.set(HTML_RENDER_SELECTION_PARAM, "");
   if (fullscreen) src.searchParams.set(HTML_RENDER_FULLSCREEN_PARAM, "");
   return src.href;
@@ -55,7 +57,7 @@ function ExpandedHtmlRender(
 
 export function HtmlRenderFrame(props: {
   readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
-  readonly onCite?: ((text: string) => boolean) | undefined;
+  readonly onCite?: HtmlRenderCite | undefined;
   readonly environmentId: EnvironmentId;
   readonly htmlRender: HtmlRenderReference;
   readonly onInsertAnswer?: ((code: string) => boolean) | undefined;

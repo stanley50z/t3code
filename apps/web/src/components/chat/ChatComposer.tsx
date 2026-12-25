@@ -470,8 +470,8 @@ export interface ChatComposerHandle {
     options: { bypassAutoAttachment: boolean; trusted: boolean },
   ) => boolean;
   /**
-   * Without a source anchor the citation goes in as-is, skipping the comment box. `send` then
-   * sends the composer as the Send button would. Returns whether the citation went in.
+   * Quick phrases supply their own comment and can also send the draft. Other quotes open
+   * the comment box at the selected text, or at the chip for a sandboxed HTML page.
    */
   citeAssistantText: (
     citation: AssistantCitation,
@@ -2288,7 +2288,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       focusEditorAfterReplace?: boolean;
       citationComment?: {
         start: number;
-        sourceAnchor: AssistantCitationSourceAnchor;
+        sourceAnchor: AssistantCitationSourceAnchor | undefined;
         insertedSpaces: ComposerCitationCommentRequest["insertedSpaces"];
       };
     },
@@ -3684,7 +3684,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     position: "cursor" | "end" | number,
     options?: {
       ensureLeadingBoundary?: boolean;
-      citationCommentAnchor?: AssistantCitationSourceAnchor;
+      citationComment?: { sourceAnchor: AssistantCitationSourceAnchor | undefined };
       reservedDraftKey?: string;
       clipboardPaste?: PastedComposerClipboard;
       focus?: boolean;
@@ -3694,7 +3694,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       text.length === 0 ||
       !acceptsComposerText ||
       (speechInput.freezesEditor && options?.reservedDraftKey !== attachmentTargetKey) ||
-      (options?.citationCommentAnchor && !composerEditorRef.current)
+      (options?.citationComment !== undefined && !composerEditorRef.current)
     ) {
       return false;
     }
@@ -3714,11 +3714,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       cursor,
       rangeEnd,
       `${boundary}${text}`,
-      options?.citationCommentAnchor
+      options?.citationComment
         ? {
             citationComment: {
               start: cursor + boundary.length,
-              sourceAnchor: options.citationCommentAnchor,
+              sourceAnchor: options.citationComment.sourceAnchor,
               insertedSpaces: { before: boundary !== "", after: rangeEnd === cursor },
             },
             focusEditorAfterReplace: false,
@@ -4721,12 +4721,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const inserted = insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
           "cursor",
-          {
-            ensureLeadingBoundary: true,
-            ...(sourceAnchor ? { citationCommentAnchor: sourceAnchor } : {}),
-          },
+          citation.comment === undefined
+            ? { ensureLeadingBoundary: true, citationComment: { sourceAnchor } }
+            : { ensureLeadingBoundary: true },
         );
-        if (inserted && send && !sourceAnchor) submitCitationAndSendStable();
+        if (inserted && send && citation.comment !== undefined) submitCitationAndSendStable();
         return inserted;
       },
       replyToResponse: (response) => {
