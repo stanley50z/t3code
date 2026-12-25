@@ -1,3 +1,4 @@
+import { providerModelVisibility } from "@t3tools/shared/serverSettings";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import {
   createProviderInstanceBadgeResolver,
@@ -109,15 +110,16 @@ const modelOptionsCache = new WeakMap<ServerConfig, Map<string, ReadonlyArray<Mo
 
 /** The selection changes the list only when it keeps a hidden model listed. */
 function hiddenSelection(config: ServerConfig, current: ModelSelection | null) {
-  const hidden = current
-    ? config.settings?.providerModelPreferences?.[current.instanceId]?.hiddenModels
-    : undefined;
-  if (!current || !hidden?.length) return null;
+  if (!current) return null;
+  const preferences = config.settings?.providerModelPreferences?.[current.instanceId];
+  if (!preferences?.followProviderEnabledModels && !preferences?.hiddenModels?.length) return null;
   const provider = config.providers.find(
     (candidate) => candidate.instanceId === current.instanceId,
   );
   const model = findSelectedModel(provider, current.model);
-  return model && !model.isCustom && hidden.includes(model.slug)
+  return model &&
+    !model.isCustom &&
+    providerModelVisibility(preferences, provider?.providerEnabledModels).isHidden(model.slug)
     ? [current.instanceId, model.slug]
     : null;
 }
@@ -148,14 +150,14 @@ function computeModelOptions(
     });
     const providerBadge = providerBadgeFor(provider.instanceId);
     const preferences = config?.settings?.providerModelPreferences?.[provider.instanceId];
-    const hidden = new Set(preferences?.hiddenModels ?? []);
+    const { isHidden } = providerModelVisibility(preferences, provider.providerEnabledModels);
     const order = new Map((preferences?.modelOrder ?? []).map((slug, index) => [slug, index]));
     const selectedSlug =
       current?.instanceId === provider.instanceId
         ? findSelectedModel(provider, current.model)?.slug
         : undefined;
     const models = provider.models.filter(
-      (model) => model.isCustom || !hidden.has(model.slug) || model.slug === selectedSlug,
+      (model) => model.isCustom || !isHidden(model.slug) || model.slug === selectedSlug,
     );
     if (order.size > 0) {
       models.sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity));
@@ -177,7 +179,7 @@ function computeModelOptions(
         driver: provider.driver,
         isDefault: model.isDefault === true,
         isLegacy: model.isLegacy === true,
-        isHidden: !model.isCustom && hidden.has(model.slug),
+        isHidden: !model.isCustom && isHidden(model.slug),
         ...(model.notice ? { notice: model.notice } : {}),
         supportsAudioInput: model.supportsAudioInput === true,
         capabilities: model.capabilities,

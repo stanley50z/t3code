@@ -151,7 +151,13 @@ const make = Effect.gen(function* () {
       Effect.mapError(failed("Could not read settings")),
     );
     return {
-      defaults: resolveProjectSettings(current, projectId, project.value).settings,
+      defaults: resolveProjectSettings(
+        current,
+        projectId,
+        project.value,
+        undefined,
+        yield* providers.getProviders,
+      ).settings,
       workspaceRoot: project.value.workspaceRoot,
     };
   });

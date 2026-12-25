@@ -8,6 +8,7 @@ import type {
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ThreadEnvMode } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   resolveProjectProviderInstanceEnabled,
@@ -25,7 +26,7 @@ import {
 } from "@t3tools/contracts/t3ProjectFile";
 import { readCustomModelEntries } from "./model.ts";
 import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "./path.ts";
-import { fallbackTextGenerationModelSelection } from "./serverSettings.ts";
+import { fallbackTextGenerationModelSelection, providerModelVisibility } from "./serverSettings.ts";
 
 export type ProjectSettingSource = "environment" | "project" | "t3.json";
 
@@ -65,20 +66,24 @@ export function resolveProjectSettings(
   settings: ServerSettings,
   projectId: ProjectId | null,
   project?: LegacyProjectSettingsFields | null,
+  projectFile?: undefined,
+  providers?: ReadonlyArray<ServerProvider>,
 ): ResolvedProjectSettings;
 export function resolveProjectSettings(
   settings: ServerSettings,
   projectId: ProjectId | null,
   project: LegacyProjectSettingsFields | null | undefined,
   projectFile: T3ProjectFile | null,
+  providers?: ReadonlyArray<ServerProvider>,
 ): ResolvedProjectSettings<ResolvedServerSettings>;
 export function resolveProjectSettings(
   settings: ServerSettings,
   projectId: ProjectId | null,
   project?: LegacyProjectSettingsFields | null,
   projectFile?: T3ProjectFile | null,
+  providers?: ReadonlyArray<ServerProvider>,
 ): ResolvedProjectSettings {
-  const resolved = resolveProjectOverrides(settings, projectId, project);
+  const resolved = resolveProjectOverrides(settings, projectId, project, providers);
   return projectFile === undefined ? resolved : applyProjectFile(resolved, projectFile);
 }
 
@@ -120,6 +125,7 @@ function resolveProjectOverrides(
   settings: ServerSettings,
   projectId: ProjectId | null,
   project?: LegacyProjectSettingsFields | null,
+  providers?: ReadonlyArray<ServerProvider>,
 ): ResolvedProjectSettings {
   const stored = projectId === null ? undefined : settings.projectSettingsOverrides[projectId];
   const overrides: ProjectSettingsOverrides =
@@ -185,8 +191,16 @@ function resolveProjectOverrides(
       const config = settings.providerInstances[instanceId]?.config as
         | { customModels?: unknown }
         | undefined;
+      const preferences = settings.providerModelPreferences?.[instanceId];
       if (
-        settings.providerModelPreferences?.[instanceId]?.hiddenModels?.includes(model) &&
+        preferences &&
+        providerModelVisibility(
+          preferences,
+          preferences.followProviderEnabledModels
+            ? providers?.find((provider) => provider.instanceId === instanceId)
+                ?.providerEnabledModels
+            : undefined,
+        ).isHidden(model) &&
         !readCustomModelEntries(config?.customModels).some((entry) => entry.slug === model)
       ) {
         continue;

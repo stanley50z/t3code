@@ -383,6 +383,29 @@ describe("synchronized mobile model visibility", () => {
     })),
   } as unknown as ServerConfig;
 
+  it("uses the provider scope for both new choices and remembered selections", () => {
+    const scoped = {
+      ...config,
+      providers: [{ ...config.providers[0]!, providerEnabledModels: ["second"] }],
+      settings: {
+        ...config.settings,
+        providerModelPreferences: {
+          [provider]: {
+            hiddenModels: [],
+            modelOrder: [],
+            followProviderEnabledModels: true,
+            providerFollowShownModels: ["hidden"],
+          },
+        },
+      },
+    };
+    const remembered = { instanceId: provider, model: "first" };
+    expect(
+      buildModelOptions(scoped, remembered, undefined, null).map((option) => option.slug),
+    ).toEqual(["hidden", "second", "custom"]);
+    expect(resolveSelectableModelSelection(scoped, remembered, null)).toBeNull();
+  });
+
   it("applies server visibility and ordering independently to each provider instance", () => {
     const options = buildModelOptions(config, null, undefined, null);
     expect(

@@ -1,3 +1,4 @@
+import type { InstanceModelPreferences } from "@t3tools/shared/serverSettings";
 import { usageAccessReadsSentence } from "@t3tools/client-runtime/state/usage-access";
 import {
   readInstanceCustomModels,
@@ -200,9 +201,8 @@ export function ProviderInstanceDetail({
   codexCliSwitch,
   managedRuntime,
   acpProjects = NO_PROJECTS,
-  hiddenModels,
+  modelPreferences,
   favoriteModels,
-  modelOrder,
   isUpdateDispatching,
   onUpdate,
   onRemove,
@@ -210,6 +210,7 @@ export function ProviderInstanceDetail({
   onRunUpdate,
   onAcceptUrlAuth,
   onHiddenModelsChange,
+  onFollowChange,
   onFavoriteModelsChange,
   onToggleFavorite,
   onModelOrderChange,
@@ -235,9 +236,8 @@ export function ProviderInstanceDetail({
   /** Replaces the launch fields where T3 Code manages the runtime itself. */
   readonly managedRuntime: ReactNode;
   readonly acpProjects?: typeof NO_PROJECTS | undefined;
-  readonly hiddenModels: ReadonlyArray<string>;
+  readonly modelPreferences: InstanceModelPreferences | undefined;
   readonly favoriteModels: ReadonlyArray<string>;
-  readonly modelOrder: ReadonlyArray<string>;
   /** This client asked for an update whose answer is still out. */
   readonly isUpdateDispatching: boolean;
   readonly onUpdate: (next: ProviderInstanceConfig) => Promise<boolean>;
@@ -252,6 +252,7 @@ export function ProviderInstanceDetail({
     next: ReadonlyArray<string>,
     affectedModels: ReadonlyArray<string>,
   ) => Promise<boolean>;
+  readonly onFollowChange: (action: boolean | "reset") => void;
   readonly onFavoriteModelsChange: (next: ReadonlyArray<string>) => void;
   readonly onToggleFavorite: (model: string) => void;
   readonly onModelOrderChange: (next: ReadonlyArray<string>) => void;
@@ -761,11 +762,12 @@ export function ProviderInstanceDetail({
           driverKind={isProviderDriverKind(instance.driver) ? instance.driver : null}
           models={providerModelsForDisplay(provider?.models, customModels)}
           customModels={customModels}
-          hiddenModels={hiddenModels}
+          preferences={modelPreferences}
+          providerEnabledModels={provider?.providerEnabledModels}
           favoriteModels={favoriteModels}
-          modelOrder={modelOrder}
           onChange={updateCustomModels}
           onHiddenModelsChange={onHiddenModelsChange}
+          onFollowChange={onFollowChange}
           onFavoriteModelsChange={onFavoriteModelsChange}
           onToggleFavorite={onToggleFavorite}
           onModelOrderChange={onModelOrderChange}

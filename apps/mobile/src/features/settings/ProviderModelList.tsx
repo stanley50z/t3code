@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/grouped-row-drag";
 import {
   describeModelCapabilities,
+  modelFollowDetail,
   type ListedModel,
   type listProviderModels,
 } from "@t3tools/client-runtime/provider-models";
@@ -36,6 +37,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
 type Place = RowPlace<ListedModel>;
 
@@ -102,11 +104,14 @@ export function ProviderModelList(props: {
   readonly onEdit: (slug: string) => void;
   readonly onMove: (slug: string, to: number) => void;
   readonly onHideAll: (hidden: boolean) => void;
+  readonly onFollow: (action: boolean | "reset") => void;
   readonly onHide: (row: ListedModel) => void;
   readonly onStar: (row: ListedModel) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { listing, canHide, canStar, customModels } = props;
+  const { follow } = listing;
   const { shown, filtering, favoriteCount, builtIn, allBuiltInHidden } = listing;
   const search = listing.filterable
     ? {
@@ -246,6 +251,24 @@ export function ProviderModelList(props: {
           ListHeaderComponent={
             filtering ? null : (
               <View className="px-5 pb-2">
+                {follow ? (
+                  <SettingsSection separated footer={modelFollowDetail(follow, m)}>
+                    <SettingsSwitchRow
+                      label={m(follow.label)}
+                      value={follow.following}
+                      disabled={!canHide}
+                      onValueChange={props.onFollow}
+                    />
+                    {follow.overrides ? (
+                      <ListActionRow
+                        icon="arrow.uturn.backward"
+                        label={m(follow.reset)}
+                        disabled={!canHide}
+                        onPress={() => props.onFollow("reset")}
+                      />
+                    ) : null}
+                  </SettingsSection>
+                ) : null}
                 <SettingsSection separated title={props.counts} footer={props.note}>
                   {customModels === null ? null : (
                     <ListActionRow
@@ -342,6 +365,7 @@ function ModelRow(props: {
   const topRadius = lifted ? 12 : index === 0 ? LIST_SECTION_RADIUS : 0;
   const bottomRadius = lifted ? 12 : last ? LIST_SECTION_RADIUS : 0;
   const details = [
+    ...(row.overrideLabel ? [m(row.overrideLabel)] : []),
     ...(model.name.toLowerCase() === model.slug.toLowerCase() ? [] : [model.slug]),
     ...describeModelCapabilities(model, props.flagMissingReasoning, m),
     ...(model.isCustom ? [gt({ context: "badge, user-added model" })`custom`] : []),

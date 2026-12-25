@@ -185,6 +185,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             .providerModelPreferences,
           shown.providerModelPreferences,
         );
+        yield* service.updateSettings({
+          setProviderModelFollow: { provider, enabled: true },
+          setModelsHidden: [{ provider, model: "default", hidden: false, providerHidden: true }],
+        });
+        const following = yield* decodeServerSettingsJson(
+          yield* fs.readFileString(config.settingsPath),
+        );
+        assert.deepEqual(following.providerModelPreferences?.[provider], {
+          hiddenModels: ["sol"],
+          modelOrder: ["sol"],
+          followProviderEnabledModels: true,
+          providerFollowShownModels: ["default"],
+          providerFollowHiddenModels: [],
+        });
         yield* service.updateSettings({ favorites: [], providerModelPreferences: {} });
 
         const migrated = yield* service.updateSettings({ migrateModelPreferences: patch });

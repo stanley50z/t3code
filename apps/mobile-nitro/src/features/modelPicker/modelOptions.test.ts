@@ -28,6 +28,27 @@ const select = (model: string) => ({ instanceId: "codex", model }) as ModelSelec
 const keys = (options: ReturnType<typeof buildModelOptions>) => options.map((o) => o.key);
 
 describe("buildModelOptions", () => {
+  it("keeps a current model outside the provider scope out of other cached choices", () => {
+    const base = makeConfig([]);
+    const config = {
+      ...base,
+      providers: [{ ...base.providers[0]!, providerEnabledModels: ["b", "c"] }],
+      settings: {
+        ...base.settings,
+        providerModelPreferences: {
+          [select("a").instanceId]: {
+            hiddenModels: [],
+            modelOrder: [],
+            followProviderEnabledModels: true,
+            providerFollowHiddenModels: ["c"],
+          },
+        },
+      },
+    };
+    expect(keys(buildModelOptions(config, select("a"), null))).toEqual(["codex:a", "codex:b"]);
+    expect(keys(buildModelOptions(config, null, null))).toEqual(["codex:b"]);
+  });
+
   it("reuses one list across visible selections", () => {
     const config = makeConfig(["c"]);
     const first = buildModelOptions(config, select("a"), null);

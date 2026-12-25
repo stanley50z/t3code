@@ -14,10 +14,13 @@ import {
   foldProviderModels,
   type ListedModel,
   listProviderModels,
+  modelFollowDetail,
+  modelListPreferences,
   moveProviderModel,
   providerModelCounts,
 } from "@t3tools/client-runtime/provider-models";
 import type { CustomModelDefinition } from "@t3tools/shared/model";
+import type { InstanceModelPreferences } from "@t3tools/shared/serverSettings";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn } from "../../lib/utils";
@@ -42,9 +45,10 @@ interface ProviderModelsSectionProps {
   readonly customModels: ReadonlyArray<CustomModelDefinition>;
   readonly canManageCustomModels: boolean;
   readonly canWritePreferences?: boolean;
-  readonly hiddenModels: ReadonlyArray<string>;
+  readonly preferences: InstanceModelPreferences | undefined;
+  /** Models the provider itself enables, such as Pi's /scoped-models. */
+  readonly providerEnabledModels: ReadonlyArray<string> | undefined;
   readonly favoriteModels: ReadonlyArray<string>;
-  readonly modelOrder: ReadonlyArray<string>;
   /** Resolves true once the custom models are saved. */
   readonly onChange: (next: ReadonlyArray<CustomModelDefinition>) => Promise<boolean>;
   /** May resolve false when the change was not saved, so no success is announced. */
@@ -52,6 +56,7 @@ interface ProviderModelsSectionProps {
     next: ReadonlyArray<string>,
     affectedModels: ReadonlyArray<string>,
   ) => void | Promise<boolean>;
+  readonly onFollowChange?: ((action: boolean | "reset") => void) | undefined;
   readonly onFavoriteModelsChange: (next: ReadonlyArray<string>) => void;
   readonly onToggleFavorite: (model: string) => void;
   readonly onModelOrderChange: (next: ReadonlyArray<string>) => void;
@@ -64,11 +69,12 @@ export function ProviderModelsSection({
   customModels,
   canManageCustomModels,
   canWritePreferences = true,
-  hiddenModels,
+  preferences,
+  providerEnabledModels,
   favoriteModels,
-  modelOrder,
   onChange,
   onHiddenModelsChange,
+  onFollowChange,
   onFavoriteModelsChange,
   onToggleFavorite,
   onModelOrderChange,
@@ -97,8 +103,14 @@ export function ProviderModelsSection({
   const [heldPlacements, setHeldPlacements] = useState<ReadonlyMap<string, boolean>>(
     () => new Map(),
   );
+  const { hiddenModels, modelOrder, follow } = modelListPreferences(
+    driverKind,
+    preferences,
+    providerEnabledModels,
+    models,
+  );
   const listing = listProviderModels(
-    { models, hiddenModels, favoriteModels, modelOrder },
+    { models, hiddenModels, favoriteModels, modelOrder, follow },
     heldPlacements,
     filter,
   );
@@ -254,6 +266,12 @@ export function ProviderModelsSection({
     );
   };
 
+  const changeFollow = (action: boolean | "reset") => {
+    if (!canWritePreferences) return;
+    setHeldPlacements(new Map());
+    onFollowChange?.(action);
+  };
+
   const handleToggleFavorite = (slug: string) => {
     if (!canWritePreferences) return;
     keepOnScreen(slug);
@@ -349,6 +367,32 @@ export function ProviderModelsSection({
       }
     >
       <div className="@container/models flex flex-col gap-2 px-3 pb-3 sm:px-4">
+        {follow && onFollowChange ? (
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium">{m(follow.label)}</div>
+              <div className="text-xs text-muted-foreground">{modelFollowDetail(follow, m)}</div>
+            </div>
+            {follow.overrides ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost-muted"
+                disabled={!canWritePreferences}
+                onClick={() => changeFollow("reset")}
+              >
+                {m(follow.reset)}
+              </Button>
+            ) : null}
+            <Switch
+              size="sm"
+              aria-label={m(follow.label)}
+              checked={follow.following}
+              disabled={!canWritePreferences}
+              onCheckedChange={changeFollow}
+            />
+          </div>
+        ) : null}
         {canAddModels && isAdding ? (
           <div
             ref={addFormRef}
@@ -470,6 +514,7 @@ export function ProviderModelsSection({
                 <ProviderModelRow
                   model={model}
                   isHidden={row.hidden}
+                  overrideLabel={row.overrideLabel ? m(row.overrideLabel) : null}
                   isFavorite={group === "favorite"}
                   canMoveUp={rows[position - 1]?.group === group}
                   canMoveDown={rows[position + 1]?.group === group}
@@ -533,6 +578,7 @@ const REVEALED_ON_ROW =
 const ProviderModelRow = memo(function ProviderModelRow({
   model,
   isHidden,
+  overrideLabel,
   isFavorite,
   canMoveUp,
   canMoveDown,
@@ -549,6 +595,8 @@ const ProviderModelRow = memo(function ProviderModelRow({
 }: {
   readonly model: ServerProviderModel;
   readonly isHidden: boolean;
+  /** Where T3 overrides the provider's own choice, under "follow". */
+  readonly overrideLabel: string | null;
   readonly isFavorite: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
@@ -604,6 +652,9 @@ const ProviderModelRow = memo(function ProviderModelRow({
             <span className="shrink-0 text-xs text-muted-foreground">
               {gt({ context: "badge, user-added model" })`custom`}
             </span>
+          ) : null}
+          {overrideLabel ? (
+            <span className="shrink-0 text-xs text-muted-foreground">{overrideLabel}</span>
           ) : null}
         </span>
         {/* A narrow row wraps the slug. A wide one cuts it before the name: the tooltip has it. */}

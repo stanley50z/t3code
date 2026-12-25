@@ -8,6 +8,7 @@ import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveReportedProviderEnabled, type ServerSettings } from "@t3tools/contracts/settings";
 import { readCustomModelEntries } from "./model.ts";
+import { providerModelVisibility } from "./serverSettings.ts";
 
 export type ModelListSource = {
   readonly settings: ServerSettings;
@@ -34,7 +35,8 @@ export function isModelHidden(
 ): boolean {
   const known = findProviderModel(provider, model);
   const slug = known?.slug ?? model;
-  if (!settings.providerModelPreferences?.[provider.instanceId]?.hiddenModels?.includes(slug)) {
+  const preferences = settings.providerModelPreferences?.[provider.instanceId];
+  if (!providerModelVisibility(preferences, provider.providerEnabledModels).isHidden(slug)) {
     return false;
   }
   if (known) return !known.isCustom;
@@ -70,10 +72,10 @@ export function firstListedModel(
     .filter((provider) => isProviderRunnable(source, projectId, provider))
     .flatMap((provider) => {
       const preferences = settings.providerModelPreferences?.[provider.instanceId];
-      const hidden = new Set(preferences?.hiddenModels ?? []);
+      const { isHidden } = providerModelVisibility(preferences, provider.providerEnabledModels);
       const order = new Map((preferences?.modelOrder ?? []).map((slug, index) => [slug, index]));
       return provider.models
-        .filter((model) => !model.isLegacy && (model.isCustom || !hidden.has(model.slug)))
+        .filter((model) => !model.isLegacy && (model.isCustom || !isHidden(model.slug)))
         .sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity))
         .map((model) => ({ instanceId: provider.instanceId, model }));
     });

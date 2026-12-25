@@ -385,6 +385,8 @@ export function projectSettingsOf(config: ServerConfig | null, project: Environm
     config?.settings ?? DEFAULT_SERVER_SETTINGS,
     project?.id ?? null,
     project,
+    undefined,
+    config?.providers,
   ).settings;
 }
 

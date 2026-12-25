@@ -398,6 +398,10 @@ const launchesThread = McpToolAccess.startsThreads(
                 }),
               ),
             );
+      const projectProviders =
+        replaying || project === undefined
+          ? []
+          : yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;
       const projectSettings =
         replaying || project === undefined
           ? undefined
@@ -405,7 +409,9 @@ const launchesThread = McpToolAccess.startsThreads(
               Effect.flatMap((settings) => settings.getSettings),
               Effect.mapError(unavailable),
               Effect.map(
-                (settings) => resolveProjectSettings(settings, projectId, project).settings,
+                (settings) =>
+                  resolveProjectSettings(settings, projectId, project, undefined, projectProviders)
+                    .settings,
               ),
             );
       let workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
@@ -567,12 +573,7 @@ const launchesThread = McpToolAccess.startsThreads(
       // project's effective defaults, as the composer does. Its mode stays
       // within the ceiling it was approved with.
       const projectDefaults = caller === undefined ? projectSettings : undefined;
-      const models = projectDefaults && {
-        settings: projectDefaults,
-        providers: yield* ProviderRegistry.ProviderRegistry.pipe(
-          Effect.flatMap((registry) => registry.getProviders),
-        ),
-      };
+      const models = projectDefaults && { settings: projectDefaults, providers: projectProviders };
       const resolvedSelection =
         launchedModel ??
         validatedModelSelection ??

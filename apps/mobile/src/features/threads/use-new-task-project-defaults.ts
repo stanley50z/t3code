@@ -63,6 +63,7 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null, lo
     project?.id ?? null,
     project,
     t3ProjectFile,
+    serverConfig?.providers,
   );
   const projectHasThreads = useProjectHasThreads(project);
   const defaultWorkspaceMode = isScratch

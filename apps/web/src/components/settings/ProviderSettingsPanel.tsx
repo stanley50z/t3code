@@ -23,6 +23,7 @@ import {
   type UnifiedSettings,
 } from "@t3tools/contracts/settings";
 import {
+  followModelsPatch,
   type ModelPreferenceWrite,
   outstandingModelWrites,
   settleModelWrite,
@@ -34,7 +35,11 @@ import {
   startProviderInstanceSave,
   trackProviderInstance,
 } from "@t3tools/client-runtime/provider-instance-saves";
-import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import {
+  applyServerSettingsPatch,
+  providerModelVisibility,
+  type InstanceModelPreferences,
+} from "@t3tools/shared/serverSettings";
 import { providerAccountStatus } from "@t3tools/client-runtime/provider-sign-in";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -953,8 +958,6 @@ interface ProviderInstanceRowActions {
   readonly updateModelPreferences: (patch: ServerSettingsPatch) => Promise<boolean>;
 }
 
-const NO_MODELS: ReadonlyArray<string> = [];
-
 /** Stable props let this boundary return cached cards even when settings rebuild parent row elements. */
 function ProviderInstanceEntry({
   environmentId,
@@ -993,9 +996,7 @@ function ProviderInstanceEntry({
   readonly projectOverrideEffectiveEnabled: boolean;
   readonly projectOverrideDenied: boolean;
   readonly projectOverrideDisabled: boolean;
-  readonly modelPreferences:
-    | { readonly hiddenModels: ReadonlyArray<string>; readonly modelOrder: ReadonlyArray<string> }
-    | undefined;
+  readonly modelPreferences: InstanceModelPreferences | undefined;
   readonly favorites: UnifiedSettings["favorites"];
   readonly actions: ProviderInstanceRowActions;
 }) {
@@ -1012,8 +1013,6 @@ function ProviderInstanceEntry({
   if (saves !== storedSaves) setSaves(saves);
   const instance = (saves.reply ? saves.reply.instance : explicitInstance) ?? { driver };
   const driverOption = providerClients.get(driver);
-  const hiddenModels = modelPreferences?.hiddenModels ?? NO_MODELS;
-  const modelOrder = modelPreferences?.modelOrder ?? NO_MODELS;
   const favoriteModels = Arr.filterMap(favorites, (favorite) =>
     favorite.provider === instanceId ? Result.succeed(favorite.model) : Result.failVoid,
   );
@@ -1169,9 +1168,8 @@ function ProviderInstanceEntry({
         ) : null
       }
       acpProjects={acpProjects}
-      hiddenModels={hiddenModels}
+      modelPreferences={modelPreferences}
       favoriteModels={favoriteModels}
-      modelOrder={modelOrder}
       isUpdateDispatching={isUpdateDispatching}
       onUpdate={onUpdate}
       onRemove={
@@ -1190,14 +1188,22 @@ function ProviderInstanceEntry({
       }
       onHiddenModelsChange={(next, affectedModels) => {
         const hidden = new Set(next);
+        const visibility = providerModelVisibility(
+          modelPreferences,
+          liveProvider?.providerEnabledModels,
+        );
         return actions.updateModelPreferences({
           setModelsHidden: affectedModels.map((model) => ({
             provider: instanceId,
             model,
             hidden: hidden.has(model),
+            ...(visibility.following ? { providerHidden: visibility.providerHidden(model) } : {}),
           })),
         });
       }}
+      onFollowChange={(action) =>
+        void actions.updateModelPreferences(followModelsPatch(instanceId, action))
+      }
       onToggleFavorite={(model) => {
         void actions.updateModelPreferences({
           setModelFavorites: [
