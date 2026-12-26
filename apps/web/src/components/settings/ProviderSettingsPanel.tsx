@@ -17,7 +17,11 @@ import {
 } from "@t3tools/contracts/providerInstance";
 import { type ServerProvider, resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { resolveProviderInstanceEnabled, type UnifiedSettings } from "@t3tools/contracts/settings";
-import type { InstanceModelPreferences } from "@t3tools/shared/serverSettings";
+import {
+  type InstanceModelPreferences,
+  modelFavoriteChanges,
+  resolveModelFavoriteSlug,
+} from "@t3tools/shared/serverSettings";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
@@ -561,9 +565,9 @@ export function EnvironmentProviderSettings({
   const canRefreshProviders = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const updateModelPreferences = useUpdateEnvironmentModelPreferences(environmentId);
-  const toggleModelFavorite = useToggleEnvironmentModelFavorite(environmentId);
   const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
   const serverProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
+  const toggleModelFavorite = useToggleEnvironmentModelFavorite(environmentId, serverProviders);
   // Hide overrides on older servers that silently ignore providerInstances patches.
   const supportsProjectProviderOverrides = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
@@ -1179,9 +1183,16 @@ function ProviderInstanceRow({
   const instance = explicitInstance ?? { driver };
   const row = { instanceId, driver, explicitInstance, isDefault };
   const driverOption = providerClients.get(driver);
-  const favoriteModels = Arr.filterMap(favorites, (favorite) =>
-    favorite.provider === instanceId ? Result.succeed(favorite.model) : Result.failVoid,
-  );
+  const catalog = liveProvider ? [liveProvider] : [];
+  const favoriteModels = [
+    ...new Set(
+      Arr.filterMap(favorites, (favorite) =>
+        favorite.provider === instanceId
+          ? Result.succeed(resolveModelFavoriteSlug(catalog, favorite))
+          : Result.failVoid,
+      ),
+    ),
+  ];
   const resetLabel = driverOption?.label ?? String(driver);
   const projectOverride = showProjectOverride
     ? {
@@ -1307,11 +1318,9 @@ function ProviderInstanceRow({
       }}
       onFavoriteModelsChange={(next) => {
         void actions.updateModelPreferences({
-          setModelFavorites: modelListChanges(favoriteModels, next).map(({ model, selected }) => ({
-            provider: instanceId,
-            model,
-            favorite: selected,
-          })),
+          setModelFavorites: modelListChanges(favoriteModels, next).flatMap(({ model, selected }) =>
+            modelFavoriteChanges(catalog, favorites, { provider: instanceId, model }, selected),
+          ),
         });
       }}
       onModelOrderChange={(nextOrder) => {

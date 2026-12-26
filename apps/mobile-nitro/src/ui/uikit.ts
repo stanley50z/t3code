@@ -400,10 +400,11 @@ export function saveToMediaLibrary(
 /** See T3UIKit.setHardwareKeyboardCommands. */
 export function setHardwareKeyboardCommands(
   enabledCommands: ReadonlyArray<string>,
+  commandTitles: Record<string, string>,
   onCommand: ((command: string) => void) | undefined,
 ): void {
   native ??= new T3UIKit();
-  native.setHardwareKeyboardCommands([...enabledCommands], onCommand);
+  native.setHardwareKeyboardCommands([...enabledCommands], commandTitles, onCommand);
 }
 
 /** See T3UIKit.showVoicePill. */

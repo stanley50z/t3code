@@ -1,4 +1,5 @@
 import {
+  isFavoriteModelCommand,
   STATIC_KEYBINDING_COMMANDS,
   type KeybindingCommand,
   type KeybindingShortcut,
@@ -6,6 +7,7 @@ import {
   type ResolvedKeybindingRule,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts/keybindings";
+import { favoriteModelCommandLabel } from "@t3tools/client-runtime/provider-models";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -673,6 +675,7 @@ export function commandLabel(
   if (raw.startsWith("modelPicker.jump.")) {
     return resolve(msg`Model Picker: Jump: ${{ n: raw.slice("modelPicker.jump.".length) }}`);
   }
+  if (isFavoriteModelCommand(command)) return favoriteModelCommandLabel(command, resolve);
   if (raw.startsWith("script.") && raw.endsWith(".run")) {
     return resolve(
       msg`Run Script: ${{ name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)) }}`,

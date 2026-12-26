@@ -1438,6 +1438,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
 
   override fun setHardwareKeyboardCommands(
     enabledCommands: Array<String>,
+    commandTitles: Map<String, String>,
     onCommand: Callback<(command: String) -> Unit>?,
   ) {
     enabledHardwareCommands = enabledCommands.toSet()
@@ -1687,6 +1688,10 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
       if ((event.isCtrlPressed || event.isMetaPressed) && event.isAltPressed && !event.isShiftPressed) {
         return when (event.keyCode) {
           KeyEvent.KEYCODE_I -> "toggleInspector"
+          KeyEvent.KEYCODE_DPAD_UP -> "composer.previousFavoriteModel"
+          KeyEvent.KEYCODE_DPAD_DOWN -> "composer.nextFavoriteModel"
+          in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 ->
+            "composer.favoriteModel.${event.keyCode - KeyEvent.KEYCODE_1 + 1}"
           else -> null
         }
       }

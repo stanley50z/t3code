@@ -28,7 +28,7 @@ import {
   threadFindTakesEscape,
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
 } from "./composerFocusRedirect";
-import { COMPOSER_SHORTCUT_COMMANDS, composerShortcutCommands } from "./composerShortcuts";
+import { COMPOSER_SHORTCUT_COMMANDS, composerShortcutHandler } from "./composerShortcuts";
 
 /** Returning false lets the key through, except for cycling while a terminal owns focus. */
 export type ChatShortcutHandler = (context: {
@@ -281,7 +281,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (command === "thread.stop" && deferEscapeStop(event, doc)) return;
     const run =
       input.commands[command] ??
-      composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
+      composerShortcutHandler(command, input.composerRef, input.branchToolbarRef) ??
       input.fallback(command);
     if (!run) return;
     if (!inSideChatPane) popupOwners.delete(doc);
@@ -339,7 +339,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       (isInsideComposerFloatingLayer(event.target) ||
         (event.target instanceof Node && composerElement?.contains(event.target)))
     ) {
-      run = composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command];
+      run = composerShortcutHandler(command, input.composerRef, input.branchToolbarRef);
     }
     if (!run || run({ event, terminalFocusOwner: null }) === false) return;
     event.preventDefault();

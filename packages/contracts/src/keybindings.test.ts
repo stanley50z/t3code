@@ -28,11 +28,23 @@ it.effect("drops resolved rules with commands this build does not know", () =>
     const parsed = yield* decode(ResolvedKeybindingsConfig, [
       { command: "terminal.toggle", shortcut },
       { command: "someFuture.toggle", shortcut },
+      { command: "composer.favoriteModel.1", shortcut },
+      { command: "composer.favoriteModel.9", shortcut },
+      { command: "composer.favoriteModel.10", shortcut },
+      { command: "composer.nextFavoriteModel", shortcut },
+      { command: "composer.previousFavoriteModel", shortcut },
       { command: "filePicker.toggle", shortcut },
     ]);
     assert.deepEqual(
       parsed.map((rule) => rule.command),
-      ["terminal.toggle", "filePicker.toggle"],
+      [
+        "terminal.toggle",
+        "composer.favoriteModel.1",
+        "composer.favoriteModel.9",
+        "composer.nextFavoriteModel",
+        "composer.previousFavoriteModel",
+        "filePicker.toggle",
+      ],
     );
   }),
 );

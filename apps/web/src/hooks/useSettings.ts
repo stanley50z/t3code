@@ -4,6 +4,7 @@ import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-s
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type {
   ProviderInstanceMutation,
   ProviderInstanceId,
@@ -35,7 +36,9 @@ import {
   themeAllowsSidebarArtwork,
 } from "~/themePalette";
 import {
+  modelFavoriteChanges,
   modelPreferencesMigrationPatch,
+  resolveModelFavoriteSlug,
   resolveModelPreferences,
 } from "@t3tools/shared/serverSettings";
 import * as Equal from "effect/Equal";
@@ -465,7 +468,10 @@ export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentI
 }
 
 /** Send the desired state so two clients adding a favorite do not cancel each other. */
-export function useToggleEnvironmentModelFavorite(environmentId: EnvironmentId | null) {
+export function useToggleEnvironmentModelFavorite(
+  environmentId: EnvironmentId | null,
+  providers: ReadonlyArray<Pick<ServerProvider, "instanceId" | "models">>,
+) {
   const m = useMessages();
   const registry = use(RegistryContext);
   const pendingFavorites = useRef(
@@ -497,7 +503,11 @@ export function useToggleEnvironmentModelFavorite(environmentId: EnvironmentId |
     const previousFavorite =
       previous && (previous.pending || previous.settings.favorites === currentSettings.favorites)
         ? previous.favorite
-        : favorites.some((favorite) => favorite.provider === provider && favorite.model === model);
+        : favorites.some(
+            (favorite) =>
+              favorite.provider === provider &&
+              resolveModelFavoriteSlug(providers, favorite) === model,
+          );
     const pending = {
       favorite: !previousFavorite,
       settings: currentSettings,
@@ -505,7 +515,12 @@ export function useToggleEnvironmentModelFavorite(environmentId: EnvironmentId |
     };
     pendingFavorites.current.set(key, pending);
     const result = await save({
-      setModelFavorites: [{ provider, model, favorite: pending.favorite }],
+      setModelFavorites: modelFavoriteChanges(
+        providers,
+        favorites,
+        { provider, model },
+        pending.favorite,
+      ),
     });
     if (
       result &&

@@ -9,6 +9,8 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
+import { type ModelOption, withStoredThreadModelOptions } from "../lib/modelOptions";
+import { rememberModelOptions } from "./use-model-option-memory";
 import * as Dialog from "../components/ui/Dialog";
 import { type M, msg } from "gt-react-native";
 import { appAtomRegistry } from "./atom-registry";
@@ -19,6 +21,18 @@ import {
   releaseComposerDraftModelSelection,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
+
+/** The picker and favorite keys both restore a thread's stored model options. */
+export function selectThreadModelOption(
+  ref: Parameters<typeof selectThreadModel>[0],
+  option: ModelOption,
+  stored: ModelSelection,
+  m: M,
+) {
+  const selection = withStoredThreadModelOptions(option, stored);
+  rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+  selectThreadModel(ref, selection, m);
+}
 
 /** Sets an existing thread's pick on the thread, so any next turn runs on it. */
 export function selectThreadModel(

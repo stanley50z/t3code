@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { favoriteModelCommandTitles } from "@t3tools/client-runtime/provider-models";
 import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import * as Atom from "effect/reactivity/Atom";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
@@ -173,12 +174,12 @@ export function HardwareKeyboardCommandProvider() {
   }, [onCommand]);
 
   useEffect(() => {
-    setHardwareKeyboardCommands(enabledCommands, (raw) => {
+    setHardwareKeyboardCommands(enabledCommands, favoriteModelCommandTitles(m), (raw) => {
       onCommand(raw as HardwareKeyboardCommand);
     });
-  }, [enabledCommands, onCommand]);
+  }, [enabledCommands, m, onCommand]);
 
-  useEffect(() => () => setHardwareKeyboardCommands([], undefined), []);
+  useEffect(() => () => setHardwareKeyboardCommands([], {}, undefined), []);
 
   return null;
 }

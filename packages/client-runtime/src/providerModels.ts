@@ -1,4 +1,9 @@
 import { isManagedSettingPath, type ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import {
+  FAVORITE_MODEL_COMMANDS,
+  FAVORITE_MODEL_JUMP_COMMANDS,
+  type FavoriteModelCommand,
+} from "@t3tools/contracts/keybindings";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
 import type {
@@ -19,11 +24,43 @@ import {
 import { type M, type Msg, msg, part, plural } from "gt-i18n";
 
 import { readInstanceCustomModels, supportsCustomModels } from "./customModelEditor.ts";
-import { sortModelsForProviderInstance } from "./modelOrdering.ts";
+import { providerModelKey, sortModelsForProviderInstance } from "./modelOrdering.ts";
 import { isReasoningControl } from "./modelTraits.ts";
 import type { ProviderInstanceDescription } from "./providerInstanceSettings.ts";
 
 const FILTER_THRESHOLD = 8;
+
+/** Shared by Keybindings settings and the iPad keyboard shortcut menu. */
+export function favoriteModelCommandLabel(command: FavoriteModelCommand, resolve: M) {
+  if (command === "composer.nextFavoriteModel")
+    return resolve(msg("Composer: Next Favorite Model"));
+  if (command === "composer.previousFavoriteModel")
+    return resolve(msg("Composer: Previous Favorite Model"));
+  return resolve(
+    msg`Composer: Select Favorite Model ${{ n: String(FAVORITE_MODEL_JUMP_COMMANDS.indexOf(command) + 1) }}`,
+  );
+}
+
+export function favoriteModelCommandTitles(resolve: M) {
+  return Object.fromEntries(
+    FAVORITE_MODEL_COMMANDS.map((command) => [
+      command,
+      favoriteModelCommandLabel(command, resolve),
+    ]),
+  );
+}
+
+/** Older clients could star an alias. Match those stars to the same rows as the picker. */
+export function favoriteModelKeys(
+  providers: ReadonlyArray<Pick<ServerProvider, "instanceId" | "models">>,
+  favorites: ModelPreferences["favorites"],
+) {
+  return new Set(
+    favorites.map((favorite) =>
+      providerModelKey(favorite.provider, resolveModelFavoriteSlug(providers, favorite)),
+    ),
+  );
+}
 
 const PROVIDER_ALIAS_SLUGS = new Set(["default", "auto"]);
 

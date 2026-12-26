@@ -93,7 +93,12 @@ import { useIsSplitExpanded } from "../../navigation/splitView.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
 import { useIOSChromePosture, usesLargeIOSComposerControls } from "../../ui/chromePosture.ts";
 
-import { openModelPicker, useModelSummary, useThreadPicks } from "../modelPicker/ModelPicker.tsx";
+import {
+  isModelPickerOpen,
+  openModelPicker,
+  useModelSummary,
+  useThreadPicks,
+} from "../modelPicker/ModelPicker.tsx";
 import {
   buildModelOptions,
   findModelOption,
@@ -158,7 +163,11 @@ import {
   useQueuedRunEditSaving,
 } from "../../state/threadRun.ts";
 import { pendingReviewCommentsAtom, takeReviewComments } from "../../state/reviewComments.ts";
-import { sendMessage } from "../../state/threads.ts";
+import { selectThreadModel, sendMessage } from "../../state/threads.ts";
+import { FAVORITE_MODEL_COMMANDS, isFavoriteModelCommand } from "@t3tools/contracts/keybindings";
+import { favoriteModelForCommand } from "@t3tools/client-runtime/model-ordering";
+import { favoriteModelKeys } from "@t3tools/client-runtime/provider-models";
+import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands.ts";
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -901,6 +910,21 @@ export const Composer = memo(function Composer(props: {
   );
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const operateDenied = connected && !canOperate;
+  useHardwareKeyboardCommand(
+    operateDenied || queuedEdit ? [] : FAVORITE_MODEL_COMMANDS,
+    (command) => {
+      if (!picks.config || isModelPickerOpen() || !isFavoriteModelCommand(command)) return false;
+      const keys = favoriteModelKeys(picks.config.providers, picks.config.settings.favorites ?? []);
+      const next = favoriteModelForCommand(
+        command,
+        picks.options,
+        keys,
+        picks.current?.selection ?? picks.selection,
+      );
+      if (next && next.key !== picks.current?.key)
+        selectThreadModel(props.threadRef, next.selection);
+    },
+  );
   const modelUnavailable =
     connected && isModelSelectionUnavailable(picks.config, picks.selection, picks.projectId);
   const attachments = useDraftAttachments(draftKey);

@@ -79,6 +79,8 @@ function Chat(props: {
   launcher?: { keys: string; received: string[] };
   finds?: string[];
   toggles?: string[];
+  favorites?: string[];
+  pickerOpen?: boolean;
   stops?: string[];
   findCloses?: string[];
   scriptKeybindings?: ResolvedKeybindingsConfig;
@@ -94,6 +96,10 @@ function Chat(props: {
       ...stopBindings,
       ctrl("f", "chat.find"),
       ctrl("m", "modelPicker.toggle", true),
+      ctrl("1", "modelPicker.jump.1"),
+      ctrl("2", "composer.favoriteModel.2"),
+      ctrl("]", "composer.nextFavoriteModel"),
+      ctrl("[", "composer.previousFavoriteModel"),
       ctrl("x", "thread.stop", true),
       ctrl("u", "usage.cost"),
       ctrl("c", "thread.copyReference", true),
@@ -126,7 +132,8 @@ function Chat(props: {
           props.composerKeys.push(key);
           return true;
         },
-        isModelPickerOpen: () => false,
+        isModelPickerOpen: () => props.pickerOpen ?? false,
+        selectFavoriteModel: (command) => void props.favorites?.push(command),
         toggleModelPicker: () => void props.toggles?.push("main"),
       } as Partial<ChatComposerHandle> as ChatComposerHandle,
     },
@@ -147,6 +154,43 @@ function Chat(props: {
 
 // router: false because the chat shortcuts and the launcher stand-in never navigate.
 const options = { router: false } as const;
+
+it("switches favorites once per press and leaves numbered jumps to an open picker", async () => {
+  const favorites: string[] = [];
+  const toggles: string[] = [];
+  const chat = <Chat composerKeys={[]} favorites={favorites} toggles={toggles} />;
+  await using screen = await render(chat, options);
+  await userEvent.keyboard("{Control>}12{/Control}");
+  await userEvent.keyboard("{Control>}[BracketRight][BracketLeft]{/Control}");
+  expect(favorites).toEqual([
+    "composer.favoriteModel.1",
+    "composer.favoriteModel.2",
+    "composer.nextFavoriteModel",
+    "composer.previousFavoriteModel",
+  ]);
+  expect(toggles).toEqual([]);
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "2", ctrlKey: true, repeat: true }));
+  expect(favorites).toHaveLength(4);
+  await screen.rerender(<Chat composerKeys={[]} favorites={favorites} pickerOpen />);
+  const jump = new KeyboardEvent("keydown", { key: "1", ctrlKey: true, cancelable: true });
+  window.dispatchEvent(jump);
+  expect(jump.defaultPrevented).toBe(false);
+  expect(favorites).toHaveLength(4);
+});
+
+it("does not let shortcuts forwarded by an HTML page change the thread's model", async () => {
+  const favorites: string[] = [];
+  await using screen = await render(
+    <>
+      <Chat composerKeys={[]} favorites={favorites} />
+      <iframe title="Report" sandbox="" />
+    </>,
+    options,
+  );
+  const frame = screen.container.querySelector("iframe")!;
+  frame.dispatchEvent(new KeyboardEvent("keydown", { key: "1", ctrlKey: true, bubbles: true }));
+  expect(favorites).toEqual([]);
+});
 
 it("leaves the launcher's letters to the launcher, in either case", async () => {
   const composerKeys: string[] = [];

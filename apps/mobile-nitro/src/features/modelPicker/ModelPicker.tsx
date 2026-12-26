@@ -1,5 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
+import { favoriteModelKeys } from "@t3tools/client-runtime/provider-models";
 import {
   isReasoningSelect,
   selectableProviderOptionChoices,
@@ -17,11 +18,7 @@ import {
   getProviderOptionCurrentValue,
 } from "@t3tools/shared/model";
 import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
-import {
-  modelFavoriteChanges,
-  resolveModelFavoriteSlug,
-  resolveModelPreferences,
-} from "@t3tools/shared/serverSettings";
+import { modelFavoriteChanges, resolveModelPreferences } from "@t3tools/shared/serverSettings";
 import { T3UIKit } from "app-t3uikit";
 import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
@@ -110,6 +107,11 @@ export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
 
 // The picker is one native sheet, reused: these say which thread or draft it edits and what it shows.
 const targetAtom = Atom.make<PickerTarget | null>(null).pipe(Atom.keepAlive);
+
+/** The native sheet overlays a still-focused composer, including while searching. */
+export function isModelPickerOpen() {
+  return appAtomRegistry.get(targetAtom) !== null;
+}
 const queryAtom = Atom.make("").pipe(Atom.keepAlive);
 /** The providers whose older models "Show more" has revealed, until the sheet opens again. */
 const expandedLegacyAtom = Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(Atom.keepAlive);
@@ -690,11 +692,7 @@ function ModelPickerContent() {
   const favorites = resolveModelPreferences(config?.settings ?? DEFAULT_SERVER_SETTINGS).favorites;
   const providers = config?.providers ?? [];
   // A favorite saved under an alias sits on its catalog row.
-  const favoriteKeys = new Set(
-    favorites.map(
-      (favorite) => `${favorite.provider}:${resolveModelFavoriteSlug(providers, favorite)}`,
-    ),
-  );
+  const favoriteKeys = favoriteModelKeys(providers, favorites);
   const groups = groupByProvider(options);
   const validRailChoice =
     railChoice !== null &&
@@ -1119,7 +1117,10 @@ function presentModelSheet(target: PickerTarget): void {
     "",
     mNow(msg("Find a model")),
     (text) => appAtomRegistry.set(queryAtom, text),
-    () => appAtomRegistry.set(queryAtom, ""),
+    () => {
+      appAtomRegistry.set(targetAtom, null);
+      appAtomRegistry.set(queryAtom, "");
+    },
   );
 }
 

@@ -64,7 +64,17 @@ import {
   type PreviewAnnotationPayload,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
 } from "@t3tools/contracts/ipc";
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type {
+  FavoriteModelCommand,
+  KeybindingCommand,
+  ResolvedKeybindingsConfig,
+} from "@t3tools/contracts/keybindings";
+import {
+  favoriteModelForCommand,
+  matchesModelProviderLock,
+  providerModelKey,
+} from "@t3tools/client-runtime/model-ordering";
+import { favoriteModelKeys } from "@t3tools/client-runtime/provider-models";
 import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
@@ -304,6 +314,11 @@ import { getComposerPromptInjectionState, getComposerReasoningStep } from "./com
 import { readPromptUltrathink } from "./TraitsPicker";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import {
+  resolveModelPickerSelectedModel,
+  shouldIncludeModelPickerOption,
+} from "./ModelPickerContent";
+import { announce } from "~/lib/announce";
+import {
   buildAttachmentVideoPreview,
   buildExpandedImagePreview,
   type ExpandedImagePreview,
@@ -480,6 +495,7 @@ export interface ChatComposerHandle {
   ) => boolean;
   replyToResponse: (response: ResponseContextRecord) => boolean;
   openModelPicker: () => void;
+  selectFavoriteModel: (command: FavoriteModelCommand) => void;
   stepReasoningEffort: (direction: 1 | -1) => void;
   toggleModelPicker: () => void;
   openControl: (command: KeybindingCommand) => void;
@@ -4628,6 +4644,56 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const openModelPickerStable = useStableCallback(openModelPicker);
 
+  const selectFavoriteModel = useStableCallback((command: FavoriteModelCommand) => {
+    if (
+      !canOperateThread ||
+      noProviderAvailable ||
+      isSendBusy ||
+      pendingUserInputs.length > 0 ||
+      isEditingQueuedMessage
+    )
+      return;
+    const favorites = favoriteModelKeys(providerStatuses, settings.favorites);
+    const activeModel =
+      resolveModelPickerSelectedModel({
+        driverKind: selectedProvider,
+        model: selectedModelForPickerWithCustomFallback,
+        options: modelOptionsByInstance.get(selectedInstanceId) ?? [],
+      })?.slug ?? selectedModelForPickerWithCustomFallback;
+    const options = providerInstanceEntries.flatMap((entry) => {
+      if (!matchesModelProviderLock(entry, lockedProvider, lockedContinuationGroupKey)) return [];
+      const instanceId = entry.instanceId;
+      return (modelOptionsByInstance.get(instanceId) ?? [])
+        .filter(
+          (option) =>
+            favorites.has(providerModelKey(instanceId, option.slug)) &&
+            shouldIncludeModelPickerOption({
+              entry,
+              option,
+              activeInstanceId: selectedInstanceId,
+              activeModel,
+            }) &&
+            !getModelDisabledReason(instanceId, option.slug),
+        )
+        .map((option) => ({
+          key: providerModelKey(instanceId, option.slug),
+          name: option.name,
+          isUnavailable: option.isUnavailable === true,
+          selection: { instanceId, model: option.slug },
+        }));
+    });
+    const target = favoriteModelForCommand(command, options, favorites, {
+      instanceId: selectedInstanceId,
+      model: activeModel,
+    });
+    if (!target) return;
+    handleMultipleModelSelectionsChangeStable(null);
+    onProviderModelSelect(target.selection.instanceId, target.selection.model, {
+      focusComposer: false,
+    });
+    announce(gt`Model: ${{ name: target.name }}`, "model-picker");
+  });
+
   const composerBelongsToThread = (threadRef: ScopedThreadRef) =>
     threadRef.environmentId === environmentId && threadRef.threadId === activeThreadId;
 
@@ -4737,6 +4803,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         return true;
       },
       openModelPicker: openModelPickerStable,
+      selectFavoriteModel,
       stepReasoningEffort: (direction) => {
         if (noProviderAvailable || pendingUserInputs.length > 0 || isEditingQueuedMessage) {
           return;
@@ -4982,6 +5049,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       applyPromptReplacementStable,
       isComposerModelPickerOpen,
       openModelPickerStable,
+      selectFavoriteModel,
       readComposerSnapshotStable,
       resetComposerTrigger,
       setComposerTrigger,

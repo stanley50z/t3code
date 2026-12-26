@@ -11,6 +11,7 @@ public final class T3HardwareKeyboardManager {
   public static let commandSelector = Selector(("handleT3HardwareKeyboardCommand:"))
 
   private var enabledCommands = Set<String>()
+  private var commandTitles: [String: String] = [:]
   private var listener: (any Callback<(String), Void>)?
   private var cachedCommands: [UIKeyCommand]?
   private var jumpModifierMonitor: T3JumpModifierMonitor?
@@ -18,7 +19,7 @@ public final class T3HardwareKeyboardManager {
 
   private init() {}
 
-  func configure(enabledCommands: [String], onCommand: (any Callback<(String), Void>)?) {
+  func configure(enabledCommands: [String], commandTitles: [String: String], onCommand: (any Callback<(String), Void>)?) {
     let next = Set(enabledCommands)
     self.listener = onCommand
     if jumpModifierMonitor == nil {
@@ -26,8 +27,9 @@ public final class T3HardwareKeyboardManager {
         MainActor.assumeIsolated { T3HardwareKeyboardManager.shared.jumpModifierChanged(held) }
       }
     }
-    if next != self.enabledCommands {
+    if next != self.enabledCommands || commandTitles != self.commandTitles {
       self.enabledCommands = next
+      self.commandTitles = commandTitles
       self.cachedCommands = nil
     }
   }
@@ -38,6 +40,7 @@ public final class T3HardwareKeyboardManager {
     var commands: [UIKeyCommand] = []
     let add = { (id: String, input: String, modifiers: UIKeyModifierFlags, title: String) in
       guard self.enabledCommands.contains(id) else { return }
+      let title = self.commandTitles[id] ?? title
       let command = UIKeyCommand(
         title: title,
         image: nil,
@@ -65,7 +68,10 @@ public final class T3HardwareKeyboardManager {
     add("toggleSidebar", "\\", .command, "Toggle Sidebar")
     add("toggleInspector", "i", [.command, .alternate], "Toggle Inspector")
     add("cycleHost", "h", [.command, .shift], "Next Machine")
+    add("composer.previousFavoriteModel", UIKeyCommand.inputUpArrow, [.command, .alternate], "Previous Favorite Model")
+    add("composer.nextFavoriteModel", UIKeyCommand.inputDownArrow, [.command, .alternate], "Next Favorite Model")
     for index in 1...9 {
+      add("composer.favoriteModel.\(index)", String(index), [.command, .alternate], "Select Favorite Model \(index)")
       add("thread.jump.\(index)", String(index), .command, "Go to Thread \(index)")
     }
 

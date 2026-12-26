@@ -1,10 +1,26 @@
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import {
+  compatibleRuntimeModeForChoices,
+  runtimeModeChoicesForSupportedModes,
+} from "./thread-settings-options";
 
-export function modelFavoriteKey(provider: ProviderInstanceId, model: string): string {
-  return `${provider}:${model}`;
+export interface ModelPickTarget {
+  readonly runtimeMode: RuntimeMode;
+  readonly onSelectModel: (option: ModelOption) => void;
+  readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+}
+
+/** Keyboard and touch selections must leave the next turn in a mode the provider supports. */
+export function applyModelPick(target: ModelPickTarget, option: ModelOption) {
+  target.onSelectModel(option);
+  const mode = compatibleRuntimeModeForChoices(
+    target.runtimeMode,
+    runtimeModeChoicesForSupportedModes(option.supportedRuntimeModes),
+  );
+  if (mode !== target.runtimeMode) target.onUpdateRuntimeMode(mode);
 }
 
 export function isCatalogModelVisible(model: ModelOption): boolean {

@@ -26,6 +26,12 @@ Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat �
 
 In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
 
+To switch models without opening the picker, search for **favorite model** in **Settings → Keybindings**. Bind **Select Favorite Model 1** through **9** to jump to a position in Favorites, or **Next Favorite Model** and **Previous Favorite Model** to cycle through the whole list. The order matches the selectable models in the picker. Cycling wraps at either end. If your current model isn't a favorite, Next starts at the first favorite and Previous starts at the last.
+
+If you've configured **Model Picker: Jump** to work with the picker closed, it uses the same favorite positions. With the picker open, it still follows the visible search results.
+
+On a hardware keyboard, hold `Cmd+Option` on iPad or `Ctrl+Alt` on Android and press `1`–`9` for a favorite, `Down` for the next favorite, or `Up` for the previous one.
+
 ## Copy pull request and thread references
 
 - `mod+shift+c`: Copies the open PR's URL (or copies a thread chip link when no PR is open).

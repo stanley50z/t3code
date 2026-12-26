@@ -81,6 +81,15 @@ class T3KeyboardCommandsView(
     if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 || !event.isCtrlPressed) {
       return null
     }
+    if (event.isAltPressed && !event.isShiftPressed) {
+      return when (event.keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP -> "composer.previousFavoriteModel"
+        KeyEvent.KEYCODE_DPAD_DOWN -> "composer.nextFavoriteModel"
+        in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 ->
+          "composer.favoriteModel.${event.keyCode - KeyEvent.KEYCODE_1 + 1}"
+        else -> null
+      }
+    }
     return when {
       event.keyCode == KeyEvent.KEYCODE_C && event.isShiftPressed && !event.isAltPressed ->
         "copyThreadReference"

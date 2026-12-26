@@ -65,9 +65,9 @@ import {
   serverConfigForCwd,
   type ModelOption,
   type ProviderGroup,
-  withStoredThreadModelOptions,
 } from "../../lib/modelOptions";
 import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
+import { favoriteModelKeys } from "@t3tools/client-runtime/provider-models";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import {
@@ -87,7 +87,7 @@ import {
 } from "../../state/use-composer-drafts";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import { activeComposerDraftKey, useQueuedRunEdit } from "../../state/queued-run-edit";
-import { selectThreadModel } from "../../state/thread-model-selection";
+import { selectThreadModel, selectThreadModelOption } from "../../state/thread-model-selection";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
@@ -113,10 +113,10 @@ import {
   selectableChoices,
 } from "./thread-settings-options";
 import {
+  applyModelPick,
   canCommitPendingModel,
   favoriteCatalogModels,
   isCatalogModelVisible,
-  modelFavoriteKey,
   pendingModelAfterPress,
   searchCatalogModels,
   providerSectionIsCollapsed,
@@ -408,11 +408,7 @@ function ThreadSettingsSessionProvider(
   ]);
   // A favorite saved under an alias sits on its catalog row, in the catalog the rows come from.
   const catalogProviders = serverConfigForCwd(config, props.cwd)?.providers ?? [];
-  const favoriteKeys = new Set(
-    modelFavorites.map((favorite) =>
-      modelFavoriteKey(favorite.provider, resolveModelFavoriteSlug(catalogProviders, favorite)),
-    ),
-  );
+  const favoriteKeys = favoriteModelKeys(catalogProviders, modelFavorites);
   const [railChoice, setRailChoice] = useState<string>();
   const rail =
     railChoice === FAVORITES_SECTION_KEY ||
@@ -558,14 +554,7 @@ function ThreadSettingsSessionProvider(
       return;
     }
     void Haptics.selectionAsync();
-    if (selection) {
-      props.onSelectModel(selection);
-      const mode = compatibleRuntimeModeForChoices(
-        props.runtimeMode,
-        runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
-      );
-      if (mode !== props.runtimeMode) props.onUpdateRuntimeMode(mode);
-    }
+    if (selection) applyModelPick(props, selection);
     props.onClose();
   };
 
@@ -1332,11 +1321,9 @@ export function ExistingThreadSettingsRouteScreen({
       prompt={prompt}
       onPromptChange={(text) => setComposerDraftText(draftKey, text)}
       reportedModelSelection={reportedModelSelection}
-      onSelectModel={(option) => {
-        const selection = withStoredThreadModelOptions(option, selectedThread.modelSelection);
-        rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
-        updateModelSelection(selection);
-      }}
+      onSelectModel={(option) =>
+        selectThreadModelOption(route.params, option, selectedThread.modelSelection, m)
+      }
       restoreSelection={withRememberedModelOptions}
       onUpdateOptionSelections={(options) => {
         rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);

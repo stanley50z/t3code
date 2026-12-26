@@ -9,6 +9,9 @@ public final class T3KeyboardCommandsModule: Module {
       Prop("enabledCommands") { (view: T3KeyboardCommandsView, commands: [String]) in
         view.setEnabledCommands(commands)
       }
+      Prop("commandTitles") { (view: T3KeyboardCommandsView, titles: [String: String]) in
+        view.commandTitles = titles
+      }
       Events("onCommand")
     }
   }
@@ -17,6 +20,9 @@ public final class T3KeyboardCommandsModule: Module {
 public final class T3KeyboardCommandsView: ExpoView {
   let onCommand = EventDispatcher()
   private var enabledCommands = Set<String>()
+  var commandTitles: [String: String] = [:] {
+    didSet { if oldValue != commandTitles { refreshKeyCommands() } }
+  }
   private let shortcutInputView = UIView(frame: .zero)
   private var jumpModifierMonitor: T3JumpModifierMonitor?
   private var jumpModifierReported = false
@@ -59,7 +65,18 @@ public final class T3KeyboardCommandsView: ExpoView {
       ),
       enabledCommand("toggleSidebar", input: "\\", modifiers: .command, action: #selector(handleToggleSidebar), title: "Toggle Sidebar"),
       enabledCommand("cycleHost", input: "h", modifiers: [.command, .shift], action: #selector(cycleHost), title: "Next Machine"),
+      enabledCommand("composer.previousFavoriteModel", input: UIKeyCommand.inputUpArrow, modifiers: [.command, .alternate], action: #selector(previousFavoriteModel), title: "Previous Favorite Model"),
+      enabledCommand("composer.nextFavoriteModel", input: UIKeyCommand.inputDownArrow, modifiers: [.command, .alternate], action: #selector(nextFavoriteModel), title: "Next Favorite Model"),
     ].compactMap { $0 }
+    commands += (1...9).compactMap { index in
+      enabledCommand(
+        "composer.favoriteModel.\(index)",
+        input: String(index),
+        modifiers: [.command, .alternate],
+        action: #selector(selectFavoriteModel(_:)),
+        title: "Select Favorite Model \(index)"
+      )
+    }
     if isPad {
       commands += (1...9).compactMap { index in
         enabledCommand(
@@ -76,6 +93,10 @@ public final class T3KeyboardCommandsView: ExpoView {
 
   func setEnabledCommands(_ commands: [String]) {
     enabledCommands = Set(commands)
+    refreshKeyCommands()
+  }
+
+  private func refreshKeyCommands() {
     if isFirstResponder {
       resignFirstResponder()
     }
@@ -90,7 +111,7 @@ public final class T3KeyboardCommandsView: ExpoView {
     title: String
   ) -> UIKeyCommand? {
     guard enabledCommands.contains(identifier) else { return nil }
-    return command(input, modifiers: modifiers, action: action, title: title)
+    return command(input, modifiers: modifiers, action: action, title: commandTitles[identifier] ?? title)
   }
 
   public required init(appContext: AppContext? = nil) {
@@ -165,6 +186,12 @@ public final class T3KeyboardCommandsView: ExpoView {
   @objc private func copyThreadReference() { emit("copyThreadReference") }
   @objc private func handleToggleSidebar() { emit("toggleSidebar") }
   @objc private func cycleHost() { emit("cycleHost") }
+  @objc private func previousFavoriteModel() { emit("composer.previousFavoriteModel") }
+  @objc private func nextFavoriteModel() { emit("composer.nextFavoriteModel") }
+  @objc private func selectFavoriteModel(_ sender: UIKeyCommand) {
+    guard let input = sender.input else { return }
+    emit("composer.favoriteModel.\(input)")
+  }
 
   private func jumpModifierChanged(_ held: Bool) {
     if held, !enabledCommands.contains("thread.jump.1") { return }
