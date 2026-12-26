@@ -14,6 +14,8 @@ On web and desktop, `F6` and `Shift+F6` cycle workspace or Settings areas. Add `
 
 In the command palette on web and desktop, `mod+c` copies the highlighted thread link and closes the palette. If you select any search text, `mod+c` copies just that text and leaves the palette open.
 
+On web and desktop, hover a closed model or reasoning selector and scroll to cycle it. See [Model and reasoning](./composer.md#model-and-reasoning).
+
 Set **Settings → Chat → Send shortcut** for Enter. Shift+Enter inserts a newline. See [queueing and steering](./composer.md#send-while-the-agent-is-working).
 
 To switch models without opening the picker, search for **favorite model** in **Settings → Keybindings**. Bind **Select Favorite Model 1** through **9** to jump to a position in Favorites, or **Next Favorite Model** and **Previous Favorite Model** to cycle through it; cycling wraps at either end. On a hardware keyboard, hold `Cmd+Option` on iPad or `Ctrl+Alt` on Android and press `1`–`9` for a favorite, or `Down`/`Up` for the next or previous one.

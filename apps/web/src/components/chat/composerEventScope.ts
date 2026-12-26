@@ -81,8 +81,8 @@ export function focusCheckedPermission(trigger: HTMLElement | null): void {
 }
 
 /**
- * composer.effort marks the model picker trigger it opens; the picker then moves focus to the
- * selected effort level once its popup is open.
+ * composer.effort marks the reasoning picker trigger it opens; the menu then moves focus to a
+ * checked option once its popup is open.
  */
 export function markOpenToEffort(trigger: HTMLElement): void {
   trigger.dataset.openToEffort = "true";

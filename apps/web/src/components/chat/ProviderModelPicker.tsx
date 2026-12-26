@@ -38,6 +38,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BackgroundThreadContext } from "./backgroundThread";
+import { useWheelStep, type WheelStepDirection } from "./wheelStepper";
 
 const preparedDocuments = new WeakSet<Document>();
 
@@ -137,6 +138,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerDetail?: string | null;
   /** Composer shortcuts this trigger answers besides the picker's own. */
   triggerShortcuts?: string;
+  /** Steps models when the closed trigger is scrolled (+1 down, -1 up). */
+  onTriggerWheelStep?: (direction: WheelStepDirection) => void;
   /**
    * Docks an effort column beside the list and a footer under both. The popup then stays open
    * until Escape or an outside press, and picking a model moves focus to its levels.
@@ -167,6 +170,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const openedOnPress = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  useWheelStep(triggerRef, props.onTriggerWheelStep, isMenuOpen || props.disabled === true);
   const popupRef = useRef<HTMLDivElement | null>(null);
   // Touch opens on the popup itself so the on-screen keyboard stays down until the search is tapped.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
@@ -621,6 +625,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           };
         }}
         initialFocus={isCoarsePointer ? popupRef : docked ? focusSearchOnOpen : searchInputRef}
+        side={props.isComposerOwned ? "top" : "bottom"}
         align={props.popupAlign ?? "start"}
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.

@@ -390,7 +390,7 @@ export const ULTRATHINK_IN_BODY_NOTE = msg(
 
 type TraitsPickerProps = TraitsSelectionInput & { closeOnClick?: boolean };
 
-const TraitsMenuContent = memo(function TraitsMenuContentImpl({
+export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
   closeOnClick = true,
   ...props
 }: TraitsPickerProps) {

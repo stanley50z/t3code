@@ -50,6 +50,10 @@ With Codex, Claude, Grok Build, and OpenCode 2.2.5+, send `/goal <criteria>` (fo
 - On Claude, stopping ends the current turn but keeps the goal active for your next message.
 - Sending a new goal or `/goal resume` while working interrupts the current turn unless queued; `/goal clear` and `/goal pause` interrupt only when the agent is actively working on the goal.
 
+## Model and reasoning
+
+On web and desktop, the model and reasoning selectors are separate buttons in the composer footer. Hover a closed selector and scroll to change it without opening a menu: the model selector cycles your starred models (or all selectable models when none are starred), and the reasoning selector steps effort levels, up to raise and down to lower. Both wrap at either end.
+
 ## Custom models and defaults
 
 Choose a default in **Settings → Threads** on web or desktop. A project's available default takes priority over the environment's. Without either, T3 Code tries your last selection. Add unlisted models in the provider’s **Models** section under **Settings → Providers** except for Antigravity.
