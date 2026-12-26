@@ -121,6 +121,7 @@ export function usageAccessReadsSentence(driver: string, resolve: M = mSource): 
     case "claudeAgent":
     case "grok":
     case "antigravity":
+    case "pi":
       return resolve(msg("Reads its session history and sign-in."));
     case "opencode":
       return resolve(msg("Reads its usage database and Go key."));
