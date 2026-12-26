@@ -121,6 +121,7 @@ export function usageAccessReadsSentence(driver: string, resolve: M = mSource): 
     case "claudeAgent":
     case "grok":
     case "antigravity":
+    case "pi":
       return resolve(msg("Counts its session history, and uses its sign-in to check limits."));
     case "opencode":
       return resolve(msg("Counts its usage history, and uses its Go key to check limits."));

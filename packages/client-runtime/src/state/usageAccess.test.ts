@@ -3,7 +3,11 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveUsageAccess, unansweredUsageAccessRequests } from "./usageAccess.ts";
+import {
+  mayAskForUsageAccess,
+  resolveUsageAccess,
+  unansweredUsageAccessRequests,
+} from "./usageAccess.ts";
 
 describe("resolveUsageAccess", () => {
   it.each(["offline"] as const)(
@@ -68,12 +72,20 @@ describe("unansweredUsageAccessRequests", () => {
   const summary = { accessRequests: [request(codex), request(custom)] };
   const config = (
     providerInstances: Record<string, { driver: string; usageAccess?: "allowed" | "denied" }>,
-    providers: ReadonlyArray<{ instanceId: ProviderInstanceId; enabled: boolean }>,
+    providers: ReadonlyArray<{ instanceId: ProviderInstanceId; enabled: boolean; driver?: string }>,
   ) => ({ settings: { providerInstances }, providers }) as unknown as ServerConfig;
   const live = [
     { instanceId: codex, enabled: true },
     { instanceId: custom, enabled: true },
   ];
+
+  it("offers usage access when Pi is the only enabled provider", () => {
+    const pi = [{ instanceId: ProviderInstanceId.make("pi"), driver: "pi", enabled: true }];
+    expect(mayAskForUsageAccess(config({}, pi))).toBe(true);
+    expect(mayAskForUsageAccess(config({ pi: { driver: "pi", usageAccess: "denied" } }, pi))).toBe(
+      false,
+    );
+  });
 
   it("asks about live agents that have no saved answer", () => {
     expect(
