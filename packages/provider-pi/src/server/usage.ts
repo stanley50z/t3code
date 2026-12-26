@@ -190,6 +190,14 @@ const decodePiSessionDirSetting = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ sessionDir: Schema.optional(Schema.String) })),
 );
 
+/** Pi's agent directory for an environment, which holds its auth.json and settings.json. */
+export function piAgentDir(path: Path.Path, environment: NodeJS.ProcessEnv, home: string): string {
+  const agentDirEnv = environment.PI_CODING_AGENT_DIR;
+  return path.resolve(
+    agentDirEnv ? expandHomePath(agentDirEnv, home) : path.join(home, ".pi", "agent"),
+  );
+}
+
 /** Where Pi stores session JSONL files for a provider environment, matching Pi's own lookup. */
 export const resolvePiSessionsDir = Effect.fn("resolvePiSessionsDir")(function* (
   environment: NodeJS.ProcessEnv,
@@ -198,10 +206,7 @@ export const resolvePiSessionsDir = Effect.fn("resolvePiSessionsDir")(function* 
   const path = yield* Path.Path;
   const sessionDir = environment.PI_CODING_AGENT_SESSION_DIR;
   if (sessionDir) return path.resolve(expandHomePath(sessionDir, home));
-  const agentDirEnv = environment.PI_CODING_AGENT_DIR;
-  const agentDir = path.resolve(
-    agentDirEnv ? expandHomePath(agentDirEnv, home) : path.join(home, ".pi", "agent"),
-  );
+  const agentDir = piAgentDir(path, environment, home);
   const settings = yield* (yield* FileSystem.FileSystem)
     .readFileString(path.join(agentDir, "settings.json"))
     .pipe(Effect.orElseSucceed(() => ""));

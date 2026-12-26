@@ -1,7 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  ProviderInstanceId,
+  type ResolvedProviderInstanceEnvironment,
+} from "@t3tools/contracts/providerInstance";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -13,6 +16,7 @@ import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -123,13 +127,25 @@ const makePiSpawner = Effect.fnUntraced(function* (
   return { spawner, launches, pendingCommand };
 });
 
-const create = (config: Partial<PiSettings> = {}, enabled = true) =>
+const create = (
+  config: Partial<PiSettings> = {},
+  enabled = true,
+  options: {
+    readonly usageAccess?: boolean;
+    readonly environment?: ResolvedProviderInstanceEnvironment;
+  } = {},
+) =>
   PiDriver.create({
     instanceId: ProviderInstanceId.make("pi-workspace-test"),
     displayName: "My Pi",
     accentColor: "#abcdef",
-    environment: [{ name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false }],
+    environment: options.environment ?? [
+      { name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false },
+    ],
     enabled,
+    ...(options.usageAccess === undefined
+      ? {}
+      : { usageAccess: Effect.succeed(options.usageAccess) }),
     config: { ...PiDriver.defaultConfig(), binaryPath: "custom-pi", ...config },
   });
 
@@ -231,6 +247,51 @@ it.layer(layerTest)("PiDriver workspace discovery", (it) => {
           ],
         );
       }),
+  );
+});
+
+it.layer(layerTest)("PiDriver usage limits", (it) => {
+  it.effect("publishes the Go allowances of the key Pi uses", () =>
+    Effect.gen(function* () {
+      const { spawner } = yield* makePiSpawner();
+      const resetsAt = "2026-09-17T12:00:00.000Z";
+      const instance = yield* create({}, true, {
+        usageAccess: true,
+        environment: [
+          { name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false },
+          { name: "OPENCODE_API_KEY", value: "go-key", sensitive: true },
+        ],
+      }).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) =>
+            Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                Response.json({
+                  usage: {
+                    rolling: { percent: 5, resetsAt },
+                    weekly: { percent: 2, resetsAt },
+                    monthly: { percent: 1, resetsAt },
+                  },
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+      yield* instance.snapshot.refresh;
+      const snapshot = yield* instance.snapshot.getSnapshot;
+      assert.deepEqual(
+        snapshot.usageLimits?.windows.map((window) => [window.id, window.usedPercent]),
+        [
+          ["go_rolling", 5],
+          ["go_weekly", 2],
+          ["go_monthly", 1],
+        ],
+      );
+    }),
   );
 });
 
