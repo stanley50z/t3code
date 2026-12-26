@@ -123,26 +123,34 @@ describe("HtmlRenderDocument", () => {
 
   it("inserts an answer for each real card or row activation, ignoring scripts and nested controls", async () => {
     const insert = vi.fn();
-    const html = injectHtmlRenderBootstrap(`<!doctype html><html><body>
+    // A remote server can publish choices without this client's answer listener.
+    const html = `<!doctype html><html><body>
       <button data-t3-answer="1.a"><span>First card</span></button>
       <table><tr data-t3-answer="2.b" tabindex="0" role="button">
         <td>Second row</td><td><input aria-label="Note"></td>
       </tr></table>
-      <button data-t3-answer="send these instructions">Invalid</button>
+      <button data-t3-answer="4: A1, light">Light</button>
       <script>document.addEventListener("click", () => document.querySelector("button").click(), {once: true})</script>
-    </body></html>`);
+    </body></html>`;
     const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
     await using screen = await render(
-      <HtmlRenderDocument src={src} title="Choices" onInsertAnswer={insert} />,
+      <HtmlRenderDocument
+        src={src}
+        title="Choices"
+        onInsertAnswer={insert}
+        threadRef={scopeThreadRef(EnvironmentId.make("remote"), ThreadId.make("thread"))}
+      />,
     );
     const frame = page.frameLocator(screen.getByTitle("Choices"));
     await frame.getByRole("textbox").click();
-    await frame.getByText("Invalid").click();
+    await frame.getByText("Light").click();
     await frame.getByText("First card").click();
     await frame.getByText("Second row").click();
     await userEvent.keyboard("{Enter}");
-    await vi.waitFor(() => expect(insert.mock.calls).toEqual([["1.a"], ["2.b"], ["2.b"]]));
+    await vi.waitFor(() =>
+      expect(insert.mock.calls).toEqual([["4: A1, light"], ["1.a"], ["2.b"], ["2.b"]]),
+    );
   });
 
   it("focuses the fullscreen document and closes on an unhandled Escape", async () => {

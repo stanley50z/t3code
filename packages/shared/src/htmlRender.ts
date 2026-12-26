@@ -25,6 +25,7 @@ import {
   base as baseCss,
   bootstrap,
   escape,
+  insertAnswer,
   nativeOpenImage,
   selection,
   filePreviewScroll,
@@ -320,19 +321,14 @@ export function htmlAnswerEdit(code: string, end: number, nextCharacter: string 
   return { text: `${code} `, end: nextCharacter === " " ? end + 1 : end };
 }
 
-// Page validation and draft insertion must accept the same answer codes.
-export function isHtmlAnswerCode(code: unknown): code is string {
-  return typeof code === "string" && /^\d+(?:\.\d+)*\.[a-z]$/i.test(code);
-}
-
-// The frame supplies just an option code. The host owns the draft, the cursor and Send.
+// The page supplies the option text. The host owns the draft, the cursor and Send.
 export function readHtmlRenderAnswer(data: unknown): string | undefined {
   if (typeof data !== "object" || data === null) return undefined;
   const { jsonrpc, method, params } = data as Record<string, unknown>;
   if (jsonrpc !== "2.0" || method !== INSERT_ANSWER_METHOD) return undefined;
   if (typeof params !== "object" || params === null) return undefined;
   const { code } = params as Record<string, unknown>;
-  return isHtmlAnswerCode(code) ? code : undefined;
+  return typeof code === "string" ? code : undefined;
 }
 
 export const HTML_RENDER_FULLSCREEN_PARAM = "t3-fullscreen";
@@ -667,8 +663,16 @@ export function filePreviewRestoreScrollMessage(scroll: FilePreviewScroll) {
 
 export const HTML_RENDER_SELECTION_PARAM = "t3-selection";
 // Option cards stay selectable, so a reader can quote an option instead of answering with it.
-export const HTML_RENDER_SELECTION_SCRIPT = `<style>:where([data-t3-answer], [data-t3-answer] *){user-select:text}</style><script>${selection}</script>`;
-export const HTML_RENDER_NATIVE_SELECTION_SCRIPT = `${selection}true;`;
+const answerScript = `<style>:where([data-t3-answer], [data-t3-answer] *){user-select:text}</style><script>${insertAnswer}</script>`;
+export const HTML_RENDER_SELECTION_SCRIPT = `${answerScript}<script>${selection}</script>`;
+export const HTML_RENDER_NATIVE_SELECTION_SCRIPT = `${insertAnswer};${selection}true;`;
+
+// A stock remote server serves its own selection script but doesn't forward answer clicks.
+export function htmlRenderWithAnswers(html: string) {
+  return /data-t3-answer|t3Answer/i.test(html) && !html.includes(answerScript)
+    ? html + answerScript
+    : undefined;
+}
 
 export function readHtmlRenderSelection(data: unknown) {
   if (typeof data !== "object" || data === null) return undefined;

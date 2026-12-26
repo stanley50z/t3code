@@ -29,7 +29,5 @@ function answer(event) {
   else window.ReactNativeWebView?.postMessage(JSON.stringify(message));
 }
 
-export function listenForAnswers() {
-  document.addEventListener("click", answer);
-  document.addEventListener("keydown", answer);
-}
+document.addEventListener("click", answer);
+document.addEventListener("keydown", answer);

@@ -25,6 +25,7 @@ import {
   htmlRenderThemeFragment,
   htmlRenderThemeMessage,
   htmlRenderHeightFollower,
+  htmlRenderWithAnswers,
   htmlRenderResult,
   readHtmlRenderAnswer,
   readHtmlRenderContentSize,
@@ -65,6 +66,8 @@ import { normalizeModifierKey } from "~/shortcutModifierState";
 import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenChangeRequestLink } from "~/lib/openPullRequestLink";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { observeIntersection } from "~/lib/observeIntersection";
+import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { readLocalApi } from "~/localApi";
 import { cn } from "~/lib/utils";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "~/state/server";
@@ -421,6 +424,43 @@ export function HtmlRenderDocument(props: {
     () =>
       `${props.src.split("#", 1)[0]}${htmlRenderThemeFragment(theme)}${HTML_RENDER_INERT_LINKS_FRAGMENT}${props.containScroll ? HTML_RENDER_CONTAIN_SCROLL_FRAGMENT : ""}`,
   );
+  const primary = useAtomValue(primaryEnvironmentIdAtom);
+  const [page, setPage] = useState<{ src: string } | { srcDoc: string } | null>(() =>
+    props.onInsertAnswer && props.threadRef && props.threadRef.environmentId !== primary
+      ? null
+      : { src },
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load remote choices in the same opaque sandbox, with the client's click listener
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame || page) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const load = async () => {
+      try {
+        const response = await fetch(src, { signal, credentials: "omit" });
+        if (response.ok && response.headers.get("content-type")?.startsWith("text/html")) {
+          const srcDoc = htmlRenderWithAnswers(await response.text());
+          if (srcDoc !== undefined) {
+            setPage({ srcDoc });
+            return;
+          }
+        }
+      } catch {
+        // A server can allow iframe navigation without allowing cross-origin reads.
+      }
+      if (!signal.aborted) setPage({ src });
+    };
+    const unobserve = observeIntersection(frame, (entry) => {
+      if (!entry.isIntersecting) return;
+      unobserve();
+      void load();
+    });
+    return () => {
+      unobserve();
+      controller.abort();
+    };
+  }, [frameRef, page, src]);
   const [loaded, setLoaded] = useState(false);
   const reveal = useHtmlRenderReveal(frameRef, props.awaitingHeight !== true || loaded);
   const progress = useRef({ hasHeight: false, hasLoaded: false });
@@ -599,7 +639,7 @@ export function HtmlRenderDocument(props: {
     <>
       <iframe
         ref={frameRef}
-        src={src}
+        {...page}
         title={props.title}
         // Never allow-same-origin: the opaque origin keeps the page out of the app's session.
         sandbox="allow-scripts allow-forms"
@@ -607,6 +647,7 @@ export function HtmlRenderDocument(props: {
         allow="fullscreen"
         loading={props.onUnhandledEscape === undefined ? "lazy" : "eager"}
         onLoad={(event) => {
+          if (!page) return;
           setLoaded(true);
           setSelection(null);
           report("hasLoaded");

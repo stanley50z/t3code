@@ -291,6 +291,7 @@ const HTML_TOKEN = new RegExp(
   "gi",
 );
 const HTML_TAG_ATTR = /([^\s"'<>/=]+)(?:\s*=\s*("[^"]*(?:"|$)|'[^']*(?:'|$)|[^\s>]*))?/g;
+
 const PLAIN_TEXT_ATTR = /^(?:title|alt|placeholder|aria-label|aria-description)$/i;
 const CODE_ELEMENT = /^(?:script|style)$/;
 const TEXT_ELEMENT = /^(?:textarea|title|xmp|iframe|noembed|noframes|noscript)$/;
@@ -701,13 +702,14 @@ const make = Effect.gen(function* () {
     "path" in input ? readPageFile(input.path) : Effect.succeed(input.html);
 
   // The bootstrap goes in first so its head scan never runs over inlined image data.
-  const inline = (html: string, localImages: boolean) =>
-    inlineLocalImages(injectHtmlRenderBootstrap(html), localImages).pipe(
+  const inline = Effect.fnUntraced(function* (html: string, localImages: boolean) {
+    yield* rejectViewportHeight(html);
+    return yield* inlineLocalImages(injectHtmlRenderBootstrap(html), localImages).pipe(
       Effect.provideContext(services),
     );
+  });
 
   const prepare = Effect.fn("HtmlRender.prepare")(function* (html: string, localImages: boolean) {
-    yield* rejectViewportHeight(html);
     const inlined = yield* inline(html, localImages);
     if (inlined.missing.length > 0) {
       return yield* new HtmlRenderImagesNotFoundError({ paths: inlined.missing });
@@ -805,7 +807,6 @@ const make = Effect.gen(function* () {
       input.threadId === undefined ? undefined : threadViewers.previewTheme(input.threadId);
     const appearance = input.appearance ?? viewerTheme?.appearance ?? "dark";
     const source = yield* readSource(input);
-    yield* rejectViewportHeight(source);
     const inlined = yield* inline(source, input.localImages);
     const executable = yield* previewBrowser.executable;
     const baseTheme = htmlRenderTheme(

@@ -298,7 +298,12 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     const result = yield* server
       .callTool({
         name: "html_render",
-        arguments: { html: "<p>Revenue</p>", title: "Revenue", height: 240 },
+        arguments: {
+          html: `<button data-t3-answer="A1">Revenue</button>
+            <button data-t3-answer="2: after every scheduled collection (4 times a day)">Expenses</button>`,
+          title: "Revenue",
+          height: 240,
+        },
       })
       .pipe(
         Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
@@ -342,9 +347,7 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
       expect(yield* byPath(name, fullAccess, " "), name).toContain("does not exist");
       expect(yield* byPath(name, fullAccess, "<p>Hi</p>"), name).toContain("exactly one of");
     }
-    // Inlining a local image is a read the server does for the caller as well, however the
-    // reference is spelled.
-    const withLocalImage = (
+    const withHtml = (
       name: string,
       caller: McpInvocationContext.McpInvocationScope,
       html: string,
@@ -367,13 +370,14 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
       '<p title="<head>">"/t3-missing-dir/private.png"</p>',
     ];
     for (const name of ["html_preview", "html_render"]) {
+      // Inlining a local image is a read the server does for the caller as well.
       for (const html of localImagePages) {
-        expect(yield* withLocalImage(name, scope, html), `${name}: ${html}`).toContain(
+        expect(yield* withHtml(name, scope, html), `${name}: ${html}`).toContain(
           "Only full-access threads may pass a local image path",
         );
       }
     }
-    expect(yield* withLocalImage("html_render", fullAccess, localImagePages[0]!)).toContain(
+    expect(yield* withHtml("html_render", fullAccess, localImagePages[0]!)).toContain(
       "could not be read: /t3-missing-dir/private.png",
     );
   }).pipe(

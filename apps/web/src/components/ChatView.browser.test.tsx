@@ -572,7 +572,7 @@ it("HTML choices replace the draft selection, leave a space and undo separately 
   const html = injectHtmlRenderBootstrap(`<!doctype html><html><body>
     <p>Compare the options below.</p>
     <button data-t3-answer="1.a">1.a <span>First option</span></button>
-    <button data-t3-answer="1.b">1.b <span>Alternative</span></button>
+    <button data-t3-answer="2: after every scheduled collection (4 times a day)">2. <span>Alternative</span></button>
     <table><tr data-t3-answer="2.b" role="button" tabindex="0"><td>2.b</td><td>Second option</td></tr></table>
   </body></html>`);
   const relativeUrl = URL.createObjectURL(
@@ -605,9 +605,13 @@ it("HTML choices replace the draft selection, leave a space and undo separately 
   await userEvent.keyboard("{Home}{Shift>}{ArrowRight}{ArrowRight}{ArrowRight}{/Shift}");
   await frame.getByText("Alternative").click();
   await expect.element(editor).toHaveFocus();
-  await expect.element(editor).toHaveTextContent("1.b keep this");
+  await expect
+    .element(editor)
+    .toHaveTextContent("2: after every scheduled collection (4 times a day) keep this");
   await insertText("please ");
-  await expect.element(editor).toHaveTextContent("1.b please keep this");
+  await expect
+    .element(editor)
+    .toHaveTextContent("2: after every scheduled collection (4 times a day) please keep this");
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
   await frame.getByText("First option").click();
   await expect.element(editor).toHaveFocus();
@@ -652,7 +656,7 @@ it("HTML choices replace the draft selection, leave a space and undo separately 
       text: expect.stringContaining("Alter"),
       comment: "explain",
     });
-    expect(draft).not.toContain("1.b ");
+    expect(draft).not.toContain("2: after every scheduled collection");
   });
   expect(dispatchedCommands().map((command) => command.type)).not.toContain("message.dispatch");
 });

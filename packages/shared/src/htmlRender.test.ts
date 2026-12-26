@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  isHtmlAnswerCode,
+  readHtmlRenderAnswer,
   htmlRenderFrameHeight,
   htmlRenderFitHeight,
   injectHtmlRenderBootstrap,
@@ -186,9 +186,26 @@ describe("readHtmlRenderImageRequest", () => {
   });
 });
 
-it("accepts nested answer codes and nothing that is not a code", () => {
-  expect(["1.a", "4.1.a", "2.10.3.B"].every(isHtmlAnswerCode)).toBe(true);
-  expect(["4.1", "a.1", "1.ab", "1..a", "send 1.a"].some(isHtmlAnswerCode)).toBe(false);
+it("inserts the option's text verbatim, regardless of its format", () => {
+  const answer = (code: unknown) =>
+    readHtmlRenderAnswer({
+      jsonrpc: "2.0",
+      method: "t3/notifications/insert-answer",
+      params: { code },
+    });
+  for (const value of [
+    "4.1.a",
+    "A1",
+    "A2",
+    "B",
+    "B, D, C",
+    "4: A1, light",
+    "每 6 小时一次",
+    "After every 6-hour collection, 4 runs a day (recommended)",
+  ]) {
+    expect(answer(value)).toBe(value);
+  }
+  expect(answer(123)).toBeUndefined();
 });
 
 describe("htmlRenderFromToolItem", () => {
