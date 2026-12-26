@@ -37,7 +37,9 @@ import {
 } from "@t3tools/client-runtime/provider-instance-saves";
 import {
   applyServerSettingsPatch,
+  modelFavoriteChanges,
   providerModelVisibility,
+  resolveModelFavoriteSlug,
   type InstanceModelPreferences,
 } from "@t3tools/shared/serverSettings";
 import { providerAccountStatus } from "@t3tools/client-runtime/provider-sign-in";
@@ -1013,9 +1015,16 @@ function ProviderInstanceEntry({
   if (saves !== storedSaves) setSaves(saves);
   const instance = (saves.reply ? saves.reply.instance : explicitInstance) ?? { driver };
   const driverOption = providerClients.get(driver);
-  const favoriteModels = Arr.filterMap(favorites, (favorite) =>
-    favorite.provider === instanceId ? Result.succeed(favorite.model) : Result.failVoid,
-  );
+  const catalog = liveProvider ? [liveProvider] : [];
+  const favoriteModels = [
+    ...new Set(
+      Arr.filterMap(favorites, (favorite) =>
+        favorite.provider === instanceId
+          ? Result.succeed(resolveModelFavoriteSlug(catalog, favorite))
+          : Result.failVoid,
+      ),
+    ),
+  ];
   const projectOverride = showProjectOverride
     ? {
         overridden: projectOverridden,
@@ -1206,18 +1215,19 @@ function ProviderInstanceEntry({
       }
       onToggleFavorite={(model) => {
         void actions.updateModelPreferences({
-          setModelFavorites: [
-            { provider: instanceId, model, favorite: !favoriteModels.includes(model) },
-          ],
+          setModelFavorites: modelFavoriteChanges(
+            catalog,
+            favorites,
+            { provider: instanceId, model },
+            !favoriteModels.includes(model),
+          ),
         });
       }}
       onFavoriteModelsChange={(next) => {
         void actions.updateModelPreferences({
-          setModelFavorites: modelListChanges(favoriteModels, next).map(({ model, selected }) => ({
-            provider: instanceId,
-            model,
-            favorite: selected,
-          })),
+          setModelFavorites: modelListChanges(favoriteModels, next).flatMap(({ model, selected }) =>
+            modelFavoriteChanges(catalog, favorites, { provider: instanceId, model }, selected),
+          ),
         });
       }}
       onModelOrderChange={(nextOrder) => {

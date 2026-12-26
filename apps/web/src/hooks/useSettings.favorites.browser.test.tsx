@@ -125,7 +125,14 @@ function FavoriteEditor({
   toggles: Array<() => Promise<void>>;
   onClicked: (pending: Promise<void>) => void;
 }) {
-  const toggle = useToggleEnvironmentModelFavorite(environmentId);
+  const toggle = useToggleEnvironmentModelFavorite(environmentId, [
+    {
+      instanceId: provider,
+      models: [
+        { slug: model, name: model, aliases: ["default"], isCustom: false, capabilities: null },
+      ],
+    },
+  ]);
   const onClick = () => toggle(provider, model);
   toggles.push(onClick);
   return <button onClick={() => onClicked(onClick())}>Toggle favorite</button>;
@@ -202,6 +209,20 @@ async function setup() {
 }
 
 describe("environment favorite toggles", () => {
+  it("removes a favorite saved under an alias when its catalog star is clicked", async () => {
+    await using fixture = await setup();
+    const { registry, durable, writes, mount, click } = fixture;
+    const settings = { ...initialSettings, favorites: [{ provider, model: "default" }] };
+    registry.set(settingsAtom(primaryId), settings);
+    durable.set(primaryId, settings);
+    await mount();
+    const pending = click();
+    await act(async () => {});
+    writes[0]!.finish();
+    await pending;
+    expect(durable.get(primaryId)!.favorites).toEqual([]);
+  });
+
   it.each([false])(
     "toggles twice before any server echo when initially favorited=%s",
     async (initiallyFavorited) => {

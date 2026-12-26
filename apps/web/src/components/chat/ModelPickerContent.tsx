@@ -74,7 +74,12 @@ import {
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { providerModelKey, sortProviderModelItems } from "@t3tools/client-runtime/model-ordering";
+import {
+  matchesModelProviderLock,
+  providerModelKey,
+  sortProviderModelItems,
+} from "@t3tools/client-runtime/model-ordering";
+import { favoriteModelKeys } from "@t3tools/client-runtime/provider-models";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 
 type ModelPickerItem = {
@@ -112,7 +117,7 @@ export function resolveModelPickerSelectedModel(input: {
   return input.options.find((option) => option.slug === input.model);
 }
 
-function shouldIncludeModelPickerOption(input: {
+export function shouldIncludeModelPickerOption(input: {
   readonly entry: ProviderInstanceEntry;
   readonly option: ModelEsque;
   readonly activeInstanceId: ProviderInstanceId;
@@ -403,6 +408,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   );
   const highlightedModelKeyRef = useRef<string | null>(null);
   const { favorites } = useEnvironmentModelPreferences(props.environmentId);
+  const providers = instanceEntries.map((entry) => entry.snapshot);
+  const favoritesSet = favoriteModelKeys(providers, favorites);
   const activeEntry = props.instanceEntries.find(
     (entry) => entry.instanceId === props.activeInstanceId,
   );
@@ -455,22 +462,20 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       ) {
         return props.activeInstanceId;
       }
-      const hasPickableFavorite = favorites.some((favorite) => {
-        const entry = instanceEntries.find((entry) => entry.instanceId === favorite.provider);
-        return (
-          entry !== undefined &&
-          (modelOptionsByInstance.get(favorite.provider) ?? []).some(
+      const hasPickableFavorite =
+        favoritesSet.size > 0 &&
+        instanceEntries.some((entry) =>
+          (modelOptionsByInstance.get(entry.instanceId) ?? []).some(
             (option) =>
-              option.slug === favorite.model &&
+              favoritesSet.has(providerModelKey(entry.instanceId, option.slug)) &&
               shouldIncludeModelPickerOption({
                 entry,
                 option,
                 activeInstanceId: props.activeInstanceId,
                 activeModel: activeModelSlug,
               }),
-          )
+          ),
         );
-      });
       return hasPickableFavorite ? "favorites" : props.activeInstanceId;
     },
   );
@@ -479,7 +484,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     gitCwd: props.workspaceCwd ?? null,
     instanceId: selectedInstanceId === "favorites" ? undefined : selectedInstanceId,
   });
-  const favoritesSet = new Set(favorites.map((fav) => providerModelKey(fav.provider, fav.model)));
   const [expandedLegacyInstances, setExpandedLegacyInstances] = useState(
     () =>
       new Set<ProviderInstanceId>(
@@ -501,7 +505,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const serverKeybindings = useAtomValue(primaryServerKeybindingsAtom);
   const keybindings = providedKeybindings ?? serverKeybindings;
   const [searchHeight, setSearchHeight] = useState(0);
-  const toggleFavorite = useToggleEnvironmentModelFavorite(props.environmentId);
+  const toggleFavorite = useToggleEnvironmentModelFavorite(props.environmentId, providers);
 
   const focusSearchInput = () => {
     searchInputRef.current?.focus({ preventScroll: true });
@@ -574,12 +578,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const entryByInstanceId = new Map(instanceEntries.map((entry) => [entry.instanceId, entry]));
   const matchesLockedProvider = (
     entry: Pick<ProviderInstanceEntry, "driverKind" | "continuationGroupKey">,
-  ): boolean => {
-    if (lockedProvider === null) return true;
-    if (entry.driverKind !== lockedProvider) return false;
-    if (!lockedContinuationGroupKey) return true;
-    return entry.continuationGroupKey === lockedContinuationGroupKey;
-  };
+  ): boolean => matchesModelProviderLock(entry, lockedProvider, lockedContinuationGroupKey);
 
   const selectableUnavailableInstanceIds = (() => {
     const instanceIds = new Set<ProviderInstanceId>();

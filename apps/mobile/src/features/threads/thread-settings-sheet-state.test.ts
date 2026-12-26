@@ -13,6 +13,7 @@ import {
   withRememberedModelOptions,
 } from "../../state/use-model-option-memory";
 import {
+  applyModelPick,
   canCommitPendingModel,
   favoriteCatalogModels,
   pendingModelAfterPress,
@@ -75,6 +76,18 @@ afterEach(() => {
 });
 
 describe("thread settings sheet state", () => {
+  it("moves to a supported permission mode with the selected favorite", () => {
+    const picks: string[] = [];
+    const target = {
+      runtimeMode: "auto" as const,
+      onSelectModel: (option: ModelOption) => picks.push(option.key),
+      onUpdateRuntimeMode: (mode: string) => picks.push(mode),
+    };
+    applyModelPick(target, { ...modelOption("one"), supportedRuntimeModes: ["auto"] });
+    applyModelPick(target, { ...modelOption("two"), supportedRuntimeModes: ["approval-required"] });
+    expect(picks).toEqual(["codex:one", "codex:two", "approval-required"]);
+  });
+
   it("excludes a retired selection from the visible favorites", () => {
     const retired = { ...modelOption("old"), isRetired: true };
     expect(

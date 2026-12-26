@@ -74,6 +74,7 @@ import {
   getComposerDraftAfterSelection,
   useComposerDraft,
   useComposerDraftResetGeneration,
+  updateComposerDraftSettings,
   waitForComposerContextImport,
 } from "../../state/use-composer-drafts";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -125,6 +126,8 @@ import {
   isModelSelectionUnavailable,
   serverConfigForCwd,
 } from "../../lib/modelOptions";
+import { selectThreadModelOption } from "../../state/thread-model-selection";
+import { useFavoriteModelShortcuts } from "./useFavoriteModelShortcuts";
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import { Menu } from "../../components/ui/Menu";
@@ -557,6 +560,29 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     findSelectedModel(selectedProviderStatus ?? undefined, currentModelSelection.model)
       ?.supportsAudioInput === true;
   const composerLocked = props.interactionLocked === true || queuedEdit?.saving === true;
+  useFavoriteModelShortcuts(
+    !props.isDraft && !props.hidden && !composerLocked && props.canOperateThread,
+    workspaceConfig,
+    modelOptions,
+    currentModelSelection,
+    {
+      selectedModel: currentModelSelection,
+      runtimeMode: props.selectedThread.runtimeMode,
+      onUpdateRuntimeMode: (runtimeMode) =>
+        updateComposerDraftSettings(composerOwnerKey, { runtimeMode }),
+      onSelectModel: (option) =>
+        selectThreadModelOption(
+          {
+            environmentId: props.environmentId,
+            threadId: props.selectedThread.id,
+            draftKey: composerDraftKey,
+          },
+          option,
+          currentModelSelection,
+          messages,
+        ),
+    },
+  );
   const voiceInput = useVoiceInputController({
     disabled: composerLocked,
     ownerKey: composerDraftKey,

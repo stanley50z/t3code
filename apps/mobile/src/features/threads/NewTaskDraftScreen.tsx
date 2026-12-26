@@ -79,6 +79,7 @@ import {
   describeUnavailableModelSelection,
   isModelSelectionUnavailable,
   resolveSelectableModelSelection,
+  serverConfigForCwd,
 } from "../../lib/modelOptions";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
 import {
@@ -87,6 +88,7 @@ import {
 } from "../../state/use-remote-environment-registry";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import { useNewTaskProjectScopes } from "./use-new-task-project-scopes";
+import { useFavoriteModelShortcuts } from "./useFavoriteModelShortcuts";
 import {
   nextEnvironmentId,
   useHardwareKeyboardCommand,
@@ -457,6 +459,18 @@ export function NewTaskDraftScreen(props: {
   const cycleEnvironmentCommands =
     isFocused && environments.length > 1 && !machineLocked ? (["cycleHost"] as const) : [];
   useHardwareKeyboardCommand(cycleEnvironmentCommands, cycleEnvironment);
+  useFavoriteModelShortcuts(
+    !isComposerInteractionLocked && flow.selectedModel !== null,
+    serverConfigForCwd(selectedEnvironmentServerConfig, flow.workspaceCwd),
+    flow.modelOptions,
+    flow.selectedModel,
+    {
+      selectedModel: flow.selectedModel,
+      runtimeMode: flow.runtimeMode,
+      onUpdateRuntimeMode: flow.setRuntimeMode,
+      onSelectModel: (option) => flow.setSelectedModelKey(option.key, option.selection.options),
+    },
+  );
   const preventRemove =
     (isIncomingShareHoldingRoute && !isProjectPickerReturnActive) || flow.submitting;
   usePreventRemove(preventRemove, () => undefined);

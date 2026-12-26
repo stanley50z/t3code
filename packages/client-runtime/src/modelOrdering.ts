@@ -1,4 +1,9 @@
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  FAVORITE_MODEL_JUMP_COMMANDS,
+  type FavoriteModelCommand,
+} from "@t3tools/contracts/keybindings";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
@@ -12,6 +17,49 @@ export interface ProviderModelItem extends ModelSlugItem {
 
 export function providerModelKey(instanceId: ProviderInstanceId, slug: string): string {
   return `${instanceId}:${slug}`;
+}
+
+/** Keep both the picker and keyboard on providers that can continue this thread. */
+export function matchesModelProviderLock(
+  entry: {
+    readonly driverKind: ProviderDriverKind;
+    readonly continuationGroupKey?: string | undefined;
+  },
+  lockedProvider: ProviderDriverKind | null,
+  lockedContinuationGroupKey: string | null | undefined,
+) {
+  return (
+    lockedProvider === null ||
+    (entry.driverKind === lockedProvider &&
+      (!lockedContinuationGroupKey || entry.continuationGroupKey === lockedContinuationGroupKey))
+  );
+}
+
+/** Number the picker's selectable rows, regardless of the order in which they were starred. */
+export function favoriteModelForCommand<
+  T extends {
+    readonly key: string;
+    readonly selection: ModelSelection;
+    readonly isUnavailable?: boolean;
+  },
+>(
+  command: FavoriteModelCommand,
+  options: ReadonlyArray<T>,
+  favorites: ReadonlySet<string>,
+  current: ModelSelection | null,
+): T | undefined {
+  const remaining = new Set(favorites);
+  // A selected row can retain an alias in its selection. Its catalog key stays canonical.
+  const rows = options.filter(({ key, isUnavailable }) => !isUnavailable && remaining.delete(key));
+  if (command === "composer.nextFavoriteModel" || command === "composer.previousFavoriteModel") {
+    const index = rows.findIndex(
+      ({ selection }) =>
+        selection.instanceId === current?.instanceId && selection.model === current.model,
+    );
+    if (command === "composer.nextFavoriteModel") return rows[index + 1] ?? rows[0];
+    return index > 0 ? rows[index - 1] : rows.at(-1);
+  }
+  return rows[FAVORITE_MODEL_JUMP_COMMANDS.indexOf(command)];
 }
 
 function rankByValue(values: ReadonlyArray<string>): ReadonlyMap<string, number> {

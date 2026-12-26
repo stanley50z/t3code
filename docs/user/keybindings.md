@@ -16,6 +16,8 @@ In the command palette on web and desktop, `mod+c` copies the highlighted thread
 
 Set **Settings → Chat → Send shortcut** for Enter. Shift+Enter inserts a newline. See [queueing and steering](./composer.md#send-while-the-agent-is-working).
 
+To switch models without opening the picker, search for **favorite model** in **Settings → Keybindings**. Bind **Select Favorite Model 1** through **9** to jump to a position in Favorites, or **Next Favorite Model** and **Previous Favorite Model** to cycle through it; cycling wraps at either end. On a hardware keyboard, hold `Cmd+Option` on iPad or `Ctrl+Alt` on Android and press `1`–`9` for a favorite, or `Down`/`Up` for the next or previous one.
+
 ## Hardware keyboards on iPad and Android
 
 Mobile lets you change Return behavior. The web and desktop shortcut editor and F6 navigation are unavailable here.

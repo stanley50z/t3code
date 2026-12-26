@@ -26,7 +26,6 @@ import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
-  normalizeSelectionOptions,
 } from "@t3tools/shared/model";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -72,6 +71,7 @@ import {
 import { withStoredModelOptions } from "@t3tools/client-runtime/model-option-memory";
 import { textGenerationConfig } from "@t3tools/client-runtime/settings-models";
 import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
+import { favoriteModelKeys } from "@t3tools/client-runtime/provider-models";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import {
@@ -91,7 +91,7 @@ import {
 } from "../../state/use-composer-drafts";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import { activeComposerDraftKey, useQueuedRunEdit } from "../../state/queued-run-edit";
-import { selectThreadModel } from "../../state/thread-model-selection";
+import { selectThreadModel, selectThreadModelOption } from "../../state/thread-model-selection";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
@@ -117,10 +117,10 @@ import {
   selectableChoices,
 } from "./thread-settings-options";
 import {
+  applyModelPick,
   canCommitPendingModel,
   favoriteCatalogModels,
   isCatalogModelVisible,
-  modelFavoriteKey,
   pendingModelAfterPress,
   searchCatalogModels,
   providerSectionIsCollapsed,
@@ -442,11 +442,7 @@ function ThreadSettingsSessionProvider(
   ]);
   // A favorite saved under an alias sits on its catalog row, in the catalog the rows come from.
   const catalogProviders = serverConfigForCwd(config, props.cwd)?.providers ?? [];
-  const favoriteKeys = new Set(
-    modelFavorites.map((favorite) =>
-      modelFavoriteKey(favorite.provider, resolveModelFavoriteSlug(catalogProviders, favorite)),
-    ),
-  );
+  const favoriteKeys = favoriteModelKeys(catalogProviders, modelFavorites);
   const [railChoice, setRailChoice] = useState<string>();
   const rail =
     railChoice === FAVORITES_SECTION_KEY ||
@@ -590,24 +586,7 @@ function ThreadSettingsSessionProvider(
       return;
     }
     void Haptics.selectionAsync();
-    if (selection) {
-      props.onSelectModel({
-        ...selection,
-        selection: normalizeSelectionOptions(
-          selection.selection,
-          selection.providerDriver,
-          selection.capabilities,
-          props.selectedModel,
-        ),
-      });
-      if (props.runtimeMode) {
-        const mode = compatibleRuntimeModeForChoices(
-          props.runtimeMode,
-          runtimeModeChoicesForSupportedModes(selection.supportedRuntimeModes),
-        );
-        if (mode !== props.runtimeMode) props.onUpdateRuntimeMode?.(mode);
-      }
-    }
+    if (selection) applyModelPick(props, selection);
     props.onClose();
   };
 
@@ -1431,10 +1410,9 @@ export function ExistingThreadSettingsRouteScreen({
       prompt={prompt}
       onPromptChange={(text) => setComposerDraftText(draftKey, text)}
       reportedModelSelection={reportedModelSelection}
-      onSelectModel={({ selection }) => {
-        rememberModelOptions(selection);
-        updateModelSelection(selection);
-      }}
+      onSelectModel={(option) =>
+        selectThreadModelOption(route.params, option, selectedThread.modelSelection, m)
+      }
       // Rows built after a pick on another model carry no options for the thread's own model.
       restoreSelection={(pick) =>
         withStoredModelOptions(withRememberedModelOptions(pick), selectedThread.modelSelection)
