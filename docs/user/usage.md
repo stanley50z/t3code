@@ -36,7 +36,7 @@ Dates are inclusive UTC. Check `unpricedRecords` for missing prices and `accessR
 
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (connections with the same email address or credential fingerprint count once; connections without either count separately).
 
-Use `/usage-limits` for the current model. Pure API keys rarely report quotas. Antigravity can count the same Google account once per environment. **Use reset** spends banked Codex or Claude reset credits where supported. Muse Code reports session and weekly limits on status refresh (Muse 1.4.13+) and after each reply, and keeps the last report for the same account when a refresh returns nothing, even after a restart; API keys report none.
+Use `/usage-limits` for the current model. Pure API keys rarely report quotas. Antigravity can count the same Google account once per environment. **Use reset** spends banked Codex or Claude reset credits where supported. Muse Code reports session and weekly limits on status refresh (Muse 1.4.13+) and after each reply, and keeps the last report for the same account when a refresh returns nothing, even after a restart; API keys report none. Pi reports the OpenCode Go session, weekly and monthly allowances of the Go key it uses (`opencode-go` in Pi's `auth.json`, or `OPENCODE_API_KEY`); they apply to Pi's `opencode-go` models only.
 
 ## Connect a CLIProxyAPI hub
 
