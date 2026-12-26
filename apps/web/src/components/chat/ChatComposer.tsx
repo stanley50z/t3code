@@ -3510,6 +3510,129 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : composerControlsCollapsed
       ? 0
       : expandedControlsIconOnlyBlockCount;
+  const cyclingModels = (favorites: ReadonlySet<string> | null) => {
+    const activeModel =
+      resolveModelPickerSelectedModel({
+        driverKind: selectedProvider,
+        model: selectedModelForPickerWithCustomFallback,
+        options: modelOptionsByInstance.get(selectedInstanceId) ?? [],
+      })?.slug ?? selectedModelForPickerWithCustomFallback;
+    const options = providerInstanceEntries.flatMap((entry) => {
+      if (!matchesModelProviderLock(entry, lockedProvider, lockedContinuationGroupKey)) return [];
+      const instanceId = entry.instanceId;
+      return (modelOptionsByInstance.get(instanceId) ?? [])
+        .filter(
+          (option) =>
+            (favorites === null || favorites.has(providerModelKey(instanceId, option.slug))) &&
+            shouldIncludeModelPickerOption({
+              entry,
+              option,
+              activeInstanceId: selectedInstanceId,
+              activeModel,
+            }) &&
+            !getModelDisabledReason(instanceId, option.slug),
+        )
+        .map((option) => ({
+          key: providerModelKey(instanceId, option.slug),
+          name: option.name,
+          isUnavailable: option.isUnavailable === true,
+          selection: { instanceId, model: option.slug },
+        }));
+    });
+    return { activeModel, options };
+  };
+
+  const applyCycledModel = (target: {
+    name: string;
+    selection: { instanceId: ProviderInstanceId; model: string };
+  }) => {
+    handleMultipleModelSelectionsChangeStable(null);
+    onProviderModelSelect(target.selection.instanceId, target.selection.model, {
+      focusComposer: false,
+    });
+    announce(gt`Model: ${{ name: target.name }}`, "model-picker");
+  };
+
+  const selectFavoriteModel = useStableCallback((command: FavoriteModelCommand) => {
+    if (
+      !canOperateThread ||
+      noProviderAvailable ||
+      isSendBusy ||
+      pendingUserInputs.length > 0 ||
+      isEditingQueuedMessage
+    )
+      return;
+    const favorites = favoriteModelKeys(providerStatuses, settings.favorites);
+    const { activeModel, options } = cyclingModels(favorites);
+    const target = favoriteModelForCommand(command, options, favorites, {
+      instanceId: selectedInstanceId,
+      model: activeModel,
+    });
+    if (!target) return;
+    applyCycledModel(target);
+  });
+
+  // Scroll cycles starred models first; with none starred it cycles every selectable model.
+  const cycleModelFromWheelStable = useStableCallback((direction: -1 | 1) => {
+    if (
+      !canOperateThread ||
+      noProviderAvailable ||
+      isSendBusy ||
+      pendingUserInputs.length > 0 ||
+      isEditingQueuedMessage
+    )
+      return;
+    const favorites = favoriteModelKeys(providerStatuses, settings.favorites);
+    const command = direction > 0 ? "composer.nextFavoriteModel" : "composer.previousFavoriteModel";
+    if (favorites.size > 0) {
+      selectFavoriteModel(command);
+      return;
+    }
+    const { activeModel, options } = cyclingModels(null);
+    const allKeys = new Set(options.map((option) => option.key));
+    const target = favoriteModelForCommand(command, options, allKeys, {
+      instanceId: selectedInstanceId,
+      model: activeModel,
+    });
+    if (!target) return;
+    applyCycledModel(target);
+  });
+
+  const stepReasoningEffort = (direction: 1 | -1) => {
+    if (noProviderAvailable || pendingUserInputs.length > 0 || isEditingQueuedMessage) {
+      return;
+    }
+    const change = getComposerReasoningStep(
+      {
+        provider: selectedProvider,
+        instanceId: selectedInstanceId,
+        model: selectedModel,
+        models: selectedProviderModels,
+        modelOptions: composerModelOptions?.[selectedInstanceId],
+        reportedModelSelection,
+        prompt: promptRef.current,
+        cursor: readComposerSnapshotStable().expandedCursor,
+        direction,
+      },
+      m,
+    );
+    if (!change) return;
+    useComposerDraftStore
+      .getState()
+      .setProviderModelOptions(composerDraftTarget, selectedProvider, change.modelOptions, {
+        instanceId: selectedInstanceId,
+        model: selectedModel,
+        persistSticky: true,
+      });
+    applyThreadModelPick(composerDraftTarget);
+    if (change.prompt !== promptRef.current) {
+      applyPromptReplacementStable(0, promptRef.current.length, change.prompt, {
+        expandedCursorAfterReplace: change.cursor,
+      });
+    }
+  };
+  const stepReasoningEffortStable = useStableCallback(stepReasoningEffort);
+
   const composerControls = (
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
@@ -3526,6 +3649,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         reportedModelSelection={reportedModelSelection}
         promptUltrathink={promptUltrathink}
         onPromptEdit={editPromptFromTraitsStable}
+        onCycleModel={cycleModelFromWheelStable}
+        onStepReasoningEffort={stepReasoningEffortStable}
         compatibleRuntimeMode={compatibleRuntimeMode}
         defaultRuntimeMode={props.defaultRuntimeMode}
         compatibleRuntimeModeOptions={compatibleRuntimeModeOptions}
@@ -4644,56 +4769,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const openModelPickerStable = useStableCallback(openModelPicker);
 
-  const selectFavoriteModel = useStableCallback((command: FavoriteModelCommand) => {
-    if (
-      !canOperateThread ||
-      noProviderAvailable ||
-      isSendBusy ||
-      pendingUserInputs.length > 0 ||
-      isEditingQueuedMessage
-    )
-      return;
-    const favorites = favoriteModelKeys(providerStatuses, settings.favorites);
-    const activeModel =
-      resolveModelPickerSelectedModel({
-        driverKind: selectedProvider,
-        model: selectedModelForPickerWithCustomFallback,
-        options: modelOptionsByInstance.get(selectedInstanceId) ?? [],
-      })?.slug ?? selectedModelForPickerWithCustomFallback;
-    const options = providerInstanceEntries.flatMap((entry) => {
-      if (!matchesModelProviderLock(entry, lockedProvider, lockedContinuationGroupKey)) return [];
-      const instanceId = entry.instanceId;
-      return (modelOptionsByInstance.get(instanceId) ?? [])
-        .filter(
-          (option) =>
-            favorites.has(providerModelKey(instanceId, option.slug)) &&
-            shouldIncludeModelPickerOption({
-              entry,
-              option,
-              activeInstanceId: selectedInstanceId,
-              activeModel,
-            }) &&
-            !getModelDisabledReason(instanceId, option.slug),
-        )
-        .map((option) => ({
-          key: providerModelKey(instanceId, option.slug),
-          name: option.name,
-          isUnavailable: option.isUnavailable === true,
-          selection: { instanceId, model: option.slug },
-        }));
-    });
-    const target = favoriteModelForCommand(command, options, favorites, {
-      instanceId: selectedInstanceId,
-      model: activeModel,
-    });
-    if (!target) return;
-    handleMultipleModelSelectionsChangeStable(null);
-    onProviderModelSelect(target.selection.instanceId, target.selection.model, {
-      focusComposer: false,
-    });
-    announce(gt`Model: ${{ name: target.name }}`, "model-picker");
-  });
-
   const composerBelongsToThread = (threadRef: ScopedThreadRef) =>
     threadRef.environmentId === environmentId && threadRef.threadId === activeThreadId;
 
@@ -4804,39 +4879,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
       openModelPicker: openModelPickerStable,
       selectFavoriteModel,
-      stepReasoningEffort: (direction) => {
-        if (noProviderAvailable || pendingUserInputs.length > 0 || isEditingQueuedMessage) {
-          return;
-        }
-        const change = getComposerReasoningStep(
-          {
-            provider: selectedProvider,
-            instanceId: selectedInstanceId,
-            model: selectedModel,
-            models: selectedProviderModels,
-            modelOptions: composerModelOptions?.[selectedInstanceId],
-            reportedModelSelection,
-            prompt: promptRef.current,
-            cursor: readComposerSnapshotStable().expandedCursor,
-            direction,
-          },
-          m,
-        );
-        if (!change) return;
-        useComposerDraftStore
-          .getState()
-          .setProviderModelOptions(composerDraftTarget, selectedProvider, change.modelOptions, {
-            instanceId: selectedInstanceId,
-            model: selectedModel,
-            persistSticky: true,
-          });
-        applyThreadModelPick(composerDraftTarget);
-        if (change.prompt !== promptRef.current) {
-          applyPromptReplacementStable(0, promptRef.current.length, change.prompt, {
-            expandedCursorAfterReplace: change.cursor,
-          });
-        }
-      },
+      stepReasoningEffort: stepReasoningEffortStable,
       toggleModelPicker: () => {
         if (isComposerModelPickerOpen) {
           setIsComposerModelPickerOpen(false);
@@ -5050,6 +5093,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isComposerModelPickerOpen,
       openModelPickerStable,
       selectFavoriteModel,
+      stepReasoningEffortStable,
       readComposerSnapshotStable,
       resetComposerTrigger,
       setComposerTrigger,

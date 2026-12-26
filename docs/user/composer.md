@@ -55,6 +55,12 @@ Slash commands (such as `/compact` or `/context`) wait for the current turn to f
 
 Mobile keeps local copies of draft attachments so you can preview them and queue messages offline. Uploads resume on reconnect, and drafts/queued messages survive app restarts and T3 Connect sign-out (restored when signing back into the same account).
 
+## Model and reasoning
+
+On web and desktop, the model selector and the reasoning selector are separate buttons next to each other in the composer footer. Click the model button for the provider/model catalog and click the reasoning button for effort levels, speed, and permissions.
+
+You can also change either one without opening a menu: hover the closed selector and scroll. Model scrolling cycles your starred models in picker order (or all selectable models if you have no starred models), and reasoning scrolling steps effort levels with wrap-around. Scrolling up raises effort; scrolling down lowers it.
+
 ## Custom models and defaults
 
 - **Remembered defaults**: T3 Code remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.

@@ -24,7 +24,9 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat → Send shortcut** (`Shift+Enter` always inserts a newline).
 
-In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
+In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search, and `Up`/`Down`/`Enter` to select.
+
+On web and desktop, hover a closed selector and scroll without clicking to cycle it. Scrolling the model selector cycles starred models (or all selectable models when none are starred). Scrolling the reasoning selector cycles effort levels: scroll up to raise effort and down to lower it. Both wrap at either end.
 
 To switch models without opening the picker, search for **favorite model** in **Settings → Keybindings**. Bind **Select Favorite Model 1** through **9** to jump to a position in Favorites, or **Next Favorite Model** and **Previous Favorite Model** to cycle through the whole list. The order matches the selectable models in the picker. Cycling wraps at either end. If your current model isn't a favorite, Next starts at the first favorite and Previous starts at the last.
 
