@@ -1052,16 +1052,18 @@ export default function ChatView(props: ChatViewProps) {
       });
     }
   }
+  const draftProviders = draftThread
+    ? (providersByEnvironment.get(draftThread.environmentId) ?? EMPTY_PROVIDERS)
+    : EMPTY_PROVIDERS;
   const draftDefaultModelSelection = draftThread
     ? resolveProjectSettings(
         settings,
         fallbackDraftProject?.id ?? null,
         fallbackDraftProject ?? undefined,
+        undefined,
+        draftProviders,
       ).settings.defaultModelSelection
     : null;
-  const draftProviders = draftThread
-    ? (providersByEnvironment.get(draftThread.environmentId) ?? EMPTY_PROVIDERS)
-    : EMPTY_PROVIDERS;
   const draftResolvedDefaultSelection = draftThread
     ? (draftDefaultModelSelection ??
       resolveProjectDefaultProviderModelSelection(draftProviders, settings, draftThread.projectId))
@@ -1421,6 +1423,8 @@ export default function ChatView(props: ChatViewProps) {
     settings,
     activeProject?.id ?? null,
     activeProject ?? undefined,
+    undefined,
+    activeProject ? providersByEnvironment.get(activeProject.environmentId) : undefined,
   );
   const activeProjectScripts = activeProject ? resolveProjectScripts(settings, activeProject) : [];
   const { projectCloneBannerItem, projectCloneSendBlockReason } =
