@@ -19,7 +19,11 @@ import {
 } from "@t3tools/provider-core/server/lazyAdapter";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { piUsageReader, type PiUsageReaderEnv } from "./usage.ts";
-import { readPiOpenCodeGoUsageLimits } from "./usageLimits.ts";
+import {
+  readPiOpenCodeGoUsageLimits,
+  readPiXaiUsageLimits,
+  combinePiUsageLimits,
+} from "./usageLimits.ts";
 import { PiMaintenanceResolver } from "./maintenance.ts";
 import type { PiAdapterDriverEnv, PiExtensionFreeModels } from "./adapter.ts";
 import { PiProviderCapabilities } from "./capabilities.ts";
@@ -165,16 +169,32 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
       ),
     });
 
-    const checkUsageLimits = readPiOpenCodeGoUsageLimits({
-      enabled: effectiveConfig.enabled,
-      environment: processEnv,
-      usageAccess,
-    }).pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(Path.Path, pathService),
-      Effect.provideService(HttpClient.HttpClient, httpClient),
-      Effect.provideService(Digest.Digest, digest),
-    );
+    const checkUsageLimits = Effect.all(
+      [
+        readPiOpenCodeGoUsageLimits({
+          enabled: effectiveConfig.enabled,
+          environment: processEnv,
+          usageAccess,
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, pathService),
+          Effect.provideService(HttpClient.HttpClient, httpClient),
+          Effect.provideService(Digest.Digest, digest),
+        ),
+        readPiXaiUsageLimits({
+          enabled: effectiveConfig.enabled,
+          settings: effectiveConfig,
+          environment: processEnv,
+          usageAccess,
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, pathService),
+          Effect.provideService(HttpClient.HttpClient, httpClient),
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        ),
+      ],
+      { concurrency: "unbounded" },
+    ).pipe(Effect.map(combinePiUsageLimits));
 
     const checkProvider = Effect.all(
       {

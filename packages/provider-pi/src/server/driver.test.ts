@@ -56,7 +56,11 @@ const personalSkill = {
 const isStatusProbe = (cwd: string | undefined) => /[\\/]pi-status-probe$/.test(cwd ?? "");
 
 const makePiSpawner = Effect.fnUntraced(function* (
-  discovery: { readonly state?: unknown; readonly models?: ReadonlyArray<unknown> } = {},
+  discovery: {
+    readonly state?: unknown;
+    readonly models?: ReadonlyArray<unknown>;
+    readonly xaiToken?: string;
+  } = {},
 ) {
   const pendingCommand = yield* Deferred.make<void>();
   const launches: Array<ChildProcess.StandardCommand> = [];
@@ -66,16 +70,26 @@ const makePiSpawner = Effect.fnUntraced(function* (
       if (!ChildProcess.isStandardCommand(command)) return yield* Effect.die("Unexpected pipeline");
       launches.push(command);
       const version = command.args.includes("--version");
+      const bearer = command.args[0] === "auth" && command.args[1] === "print-bearer-token";
       const stdout = yield* Queue.unbounded<Uint8Array>();
       const cwd = command.options.cwd;
+      const tokenAvailable = discovery.xaiToken !== undefined;
+      const resultExit = version || bearer ? (bearer && !tokenAvailable ? 1 : 0) : undefined;
       return ChildProcessSpawner.makeHandle({
         // Outside the valid PID range, so transport cleanup cannot signal a real process.
         pid: ChildProcessSpawner.ProcessId(999_999_999),
-        exitCode: version ? Effect.succeed(ChildProcessSpawner.ExitCode(0)) : Effect.never,
-        exitStatus: version
-          ? Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) })
-          : Effect.never,
-        isRunning: Effect.succeed(!version),
+        exitCode:
+          resultExit === undefined
+            ? Effect.never
+            : Effect.succeed(ChildProcessSpawner.ExitCode(resultExit)),
+        exitStatus:
+          resultExit === undefined
+            ? Effect.never
+            : Effect.succeed({
+                _tag: "Exited",
+                code: ChildProcessSpawner.ExitCode(resultExit),
+              }),
+        isRunning: Effect.succeed(resultExit === undefined),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
         stdin: Sink.forEach((chunk: Uint8Array) => {
@@ -116,8 +130,21 @@ const makePiSpawner = Effect.fnUntraced(function* (
             ),
           ).pipe(Effect.asVoid);
         }),
-        stdout: version ? Stream.succeed(encoder.encode("pi 1.0.2\n")) : Stream.fromQueue(stdout),
-        stderr: Stream.empty,
+        stdout: version
+          ? Stream.succeed(encoder.encode("pi 1.0.2\n"))
+          : bearer
+            ? tokenAvailable
+              ? Stream.succeed(encoder.encode(`${discovery.xaiToken}\n`))
+              : Stream.empty
+            : Stream.fromQueue(stdout),
+        stderr:
+          bearer && !tokenAvailable
+            ? Stream.succeed(
+                encoder.encode(
+                  'Error: Provider "xai" is not configured with an OAuth bearer token\n',
+                ),
+              )
+            : Stream.empty,
         all: Stream.empty,
         getInputFd: () => Sink.drain,
         getOutputFd: () => Stream.empty,
@@ -289,6 +316,86 @@ it.layer(layerTest)("PiDriver usage limits", (it) => {
         ],
       );
     }),
+  );
+
+  it.effect("publishes the xAI subscription behind Pi's sign-in for xAI models", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const agentDir = yield* fs.makeTempDirectoryScoped();
+      yield* fs.writeFileString(
+        `${agentDir}/auth.json`,
+        JSON.stringify({ xai: { type: "oauth", access: "a", refresh: "r", expires: 0 } }),
+      );
+      const { spawner, launches } = yield* makePiSpawner({ xaiToken: "pi-xai-token" });
+      const requests: Array<{
+        readonly url: string;
+        readonly authorization: string | undefined;
+        readonly tokenAuth: string | undefined;
+      }> = [];
+      const instance = yield* create({}, true, {
+        usageAccess: true,
+        environment: [{ name: "PI_CODING_AGENT_DIR", value: agentDir, sensitive: false }],
+      }).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) => {
+            requests.push({
+              url: request.url,
+              authorization: request.headers.authorization,
+              tokenAuth: request.headers["x-xai-token-auth"],
+            });
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                Response.json({
+                  config: {
+                    creditUsagePercent: 20,
+                    currentPeriod: {
+                      type: "USAGE_PERIOD_TYPE_WEEKLY",
+                      start: "2026-12-22T18:09:17.654+00:00",
+                      end: "2026-12-29T18:09:17.654+00:00",
+                    },
+                  },
+                }),
+              ),
+            );
+          }),
+        ),
+      );
+      yield* instance.snapshot.refresh;
+      const snapshot = yield* instance.snapshot.getSnapshot;
+      assert.deepEqual(snapshot.usageLimits?.windows, [
+        {
+          id: "xai_subscription",
+          kind: "weekly",
+          label: "xAI weekly",
+          providerIds: ["xai"],
+          usedPercent: 20,
+          resetsAt: "2026-12-29T18:09:17.654Z",
+          windowDurationMins: 10080,
+        },
+      ]);
+      assert.isUndefined(snapshot.usageLimits?.unavailable);
+      // The startup check and this refresh each read the subscription.
+      assert.isNotEmpty(requests);
+      for (const request of requests) {
+        assert.deepEqual(request, {
+          url: "https://cli-chat-proxy.grok.com/v1/billing?format=credits",
+          authorization: "Bearer pi-xai-token",
+          tokenAuth: "xai-grok-cli",
+        });
+      }
+      const tokenLaunch = launches.find(
+        (launch) => launch.args[0] === "auth" && launch.args[1] === "print-bearer-token",
+      );
+      assert.equal(tokenLaunch?.command, "custom-pi");
+      assert.equal(tokenLaunch?.options.env?.PI_CODING_AGENT_DIR, agentDir);
+      assert.includeMembers(
+        [...(tokenLaunch?.args ?? [])],
+        ["--provider", "xai", "--min-expiry", "5m"],
+      );
+    }).pipe(Effect.scoped),
   );
 });
 
