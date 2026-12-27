@@ -19,11 +19,14 @@ export function clampPercent(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
 }
 
+const providerScope = (window: ServerProviderUsageWindow) => window.providerIds?.join("\0") ?? "";
+
 function sortWindows(
   windows: Iterable<ServerProviderUsageWindow>,
 ): ReadonlyArray<ServerProviderUsageWindow> {
   return [...windows].toSorted(
     (left, right) =>
+      providerScope(left).localeCompare(providerScope(right)) ||
       WINDOW_KIND_ORDER[left.kind] - WINDOW_KIND_ORDER[right.kind] ||
       left.id.localeCompare(right.id),
   );

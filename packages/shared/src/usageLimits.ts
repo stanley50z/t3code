@@ -607,6 +607,7 @@ export interface LimitPoolWindow {
   readonly id: string;
   readonly kind: ServerProviderUsageWindow["kind"];
   readonly label: string;
+  readonly providerIds?: readonly string[];
   readonly members: readonly LimitPoolMember[];
   readonly columns: ReadonlyArray<
     LimitPoolMember | { readonly account: LimitAccount; readonly window: null }
@@ -697,11 +698,17 @@ function antigravityWindowGroup(window: Pick<ServerProviderUsageWindow, "id" | "
   return { rank: 2, key };
 }
 
+type UsageWindowOrder = Pick<ServerProviderUsageWindow, "id" | "kind" | "label" | "providerIds">;
+
+const providerScope = (window: UsageWindowOrder) => window.providerIds?.join("\0") ?? "";
+
 function compareUsageWindows(
   driver: ServerProvider["driver"] | undefined,
-  left: Pick<ServerProviderUsageWindow, "id" | "kind" | "label">,
-  right: Pick<ServerProviderUsageWindow, "id" | "kind" | "label">,
+  left: UsageWindowOrder,
+  right: UsageWindowOrder,
 ): number {
+  const scope = providerScope(left).localeCompare(providerScope(right));
+  if (scope !== 0) return scope;
   if (driver === "antigravity") {
     const leftGroup = antigravityWindowGroup(left);
     const rightGroup = antigravityWindowGroup(right);
@@ -712,14 +719,17 @@ function compareUsageWindows(
       left.id.localeCompare(right.id)
     );
   }
-  return WINDOW_KIND_ORDER[left.kind] - WINDOW_KIND_ORDER[right.kind];
+  return (
+    WINDOW_KIND_ORDER[left.kind] - WINDOW_KIND_ORDER[right.kind] || left.id.localeCompare(right.id)
+  );
 }
 
 export function sortUsageWindows<
-  T extends Pick<ServerProviderUsageWindow, "id" | "kind" | "label">,
+  T extends Pick<ServerProviderUsageWindow, "id" | "kind" | "label" | "providerIds">,
 >(driver: ServerProvider["driver"] | undefined, windows: readonly T[]): readonly T[] {
-  if (driver !== "antigravity" || windows.length < 2) return windows;
-  return [...windows].sort((left, right) => compareUsageWindows(driver, left, right));
+  if (windows.length < 2) return windows;
+  const sorted = [...windows].sort((left, right) => compareUsageWindows(driver, left, right));
+  return sorted.every((window, index) => window === windows[index]) ? windows : sorted;
 }
 
 function withOrderedWindows(
@@ -914,6 +924,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
       id,
       kind: first.kind,
       label: first.label,
+      ...(first.providerIds ? { providerIds: first.providerIds } : {}),
       members,
       columns: accounts.map(
         (account) => memberByAccount.get(account.key) ?? { account, window: null },

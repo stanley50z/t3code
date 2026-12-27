@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyUsageLimitsUpdate, resolveUsageLimitsAfterProbe } from "./usageLimits.ts";
+import {
+  applyUsageLimitsUpdate,
+  makeUsageLimits,
+  resolveUsageLimitsAfterProbe,
+} from "./usageLimits.ts";
 
 const checkedAt = "2026-09-03T12:00:00.000Z";
 const session = {
@@ -19,6 +23,28 @@ const weekly = {
   windowDurationMins: 10_080,
 } as const;
 const published = { checkedAt, windows: [session, weekly] };
+
+describe("makeUsageLimits", () => {
+  it("keeps windows of one provider scope together before ordering by window kind", () => {
+    const go = { providerIds: ["opencode-go"] };
+    const xai = { providerIds: ["xai"] };
+    const limits = makeUsageLimits({
+      checkedAt,
+      windows: [
+        { ...session, id: "go_rolling", kind: "session", providerIds: go.providerIds },
+        { ...weekly, id: "go_weekly", providerIds: go.providerIds },
+        { ...weekly, id: "xai_subscription", providerIds: xai.providerIds },
+        { ...weekly, id: "go_monthly", kind: "monthly", providerIds: go.providerIds },
+      ],
+    });
+    expect(limits.windows.map((window) => window.id)).toEqual([
+      "go_rolling",
+      "go_weekly",
+      "go_monthly",
+      "xai_subscription",
+    ]);
+  });
+});
 
 describe("applyUsageLimitsUpdate", () => {
   it("returns the published object itself when no window moved", () => {

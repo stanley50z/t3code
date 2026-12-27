@@ -260,6 +260,66 @@ describe("pools", () => {
   };
   const laptop = { entry: { target: { label: "Laptop" } } };
 
+  it("keeps windows of one provider sign-in together in pools and reports", () => {
+    const pi = ProviderDriverKind.make("pi");
+    const instanceId = ProviderInstanceId.make("pi");
+    const windows = [
+      {
+        ...window,
+        id: "go_rolling",
+        label: "Go session",
+        providerIds: ["opencode-go"],
+        usedPercent: 0,
+      },
+      {
+        ...weekly,
+        id: "go_weekly",
+        label: "Go weekly",
+        providerIds: ["opencode-go"],
+        usedPercent: 40,
+      },
+      {
+        ...weekly,
+        id: "xai_subscription",
+        label: "xAI weekly",
+        providerIds: ["xai"],
+        usedPercent: 80,
+      },
+      {
+        ...window,
+        id: "go_monthly",
+        kind: "monthly" as const,
+        label: "Go monthly",
+        providerIds: ["opencode-go"],
+        usedPercent: 20,
+      },
+    ];
+    const piInstance = provider({
+      driver: pi,
+      instanceId,
+      usageLimits: { checkedAt, windows },
+    });
+    const report = collectProviderUsageLimits(instanceId, [piInstance], [], now);
+    expect(report?.accounts[0]?.limits.windows.map((entry) => entry.id)).toEqual([
+      "go_rolling",
+      "go_weekly",
+      "go_monthly",
+      "xai_subscription",
+    ]);
+    const accounts = collectLimitAccounts(
+      new Map([
+        [EnvironmentId.make("env-a"), { ...laptop, serverConfig: { providers: [piInstance] } }],
+      ]),
+    );
+    const [pool] = collectLimitPools(accounts, now);
+    expect(pool?.windows.map((entry) => entry.id)).toEqual([
+      "go_rolling",
+      "go_weekly",
+      "go_monthly",
+      "xai_subscription",
+    ]);
+  });
+
   it("merges one account reported natively on two environments and by a hub into one entry", () => {
     const native = provider({
       driver: claude,

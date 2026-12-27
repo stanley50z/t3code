@@ -320,17 +320,31 @@ it.effect("asks for usage access before reading Pi's xAI sign-in", () =>
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-it("keeps the windows from each Pi usage source", () => {
+it("keeps the windows of each Pi usage source together", () => {
   const go = {
     checkedAt: "2026-09-17T12:00:00.000Z",
     credentialFingerprint: "go-key",
     windows: [
+      {
+        id: "go_rolling",
+        kind: "session" as const,
+        label: "Go session",
+        providerIds: ["opencode-go"],
+        usedPercent: 1,
+      },
       {
         id: "go_weekly",
         kind: "weekly" as const,
         label: "Go weekly",
         providerIds: ["opencode-go"],
         usedPercent: 10,
+      },
+      {
+        id: "go_monthly",
+        kind: "monthly" as const,
+        label: "Go monthly",
+        providerIds: ["opencode-go"],
+        usedPercent: 20,
       },
     ],
   };
@@ -352,6 +366,6 @@ it("keeps the windows from each Pi usage source", () => {
   NodeAssert.equal(combinePiUsageLimits([undefined, undefined]), undefined);
   NodeAssert.deepEqual(
     combinePiUsageLimits([go, xai])?.windows.map((window) => window.id),
-    ["go_weekly", "xai_subscription"],
+    ["go_rolling", "go_weekly", "go_monthly", "xai_subscription"],
   );
 });
