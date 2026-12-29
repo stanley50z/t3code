@@ -7,6 +7,21 @@ import {
 } from "./CodexDeveloperInstructions.ts";
 
 describe("buildCodexAdditionalContext", () => {
+  it("only routes browser work to preview when the thread has browser access", () => {
+    for (const browser of [false, true]) {
+      const context = buildCodexAdditionalContext({ model: "test" }, { browser, device: true });
+      const instructions = Object.values(context)
+        .map((entry) => entry.value)
+        .join("\n");
+
+      NodeAssert.equal(instructions.includes("preview_*"), browser);
+      NodeAssert.equal(instructions.includes("preview_status"), browser);
+      NodeAssert.equal(instructions.includes("preview tools only"), false);
+      NodeAssert.ok(instructions.includes("html_preview"));
+      NodeAssert.ok(instructions.includes("device_list"));
+    }
+  });
+
   it("keeps every entry within Codex's per-entry cap with browser and device tools", () => {
     const context = buildCodexAdditionalContext(
       { model: "custom-model", modelName: "Custom 🦊 Model", reasoningEffort: "xhigh" },
