@@ -1,4 +1,4 @@
-import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope, AuthPreviewOperateScope } from "@t3tools/contracts/auth";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -11,10 +11,13 @@ const state = vi.hoisted(() => ({
   createUrl: vi.fn(),
   openIntegrated: vi.fn(),
   openExternal: vi.fn(),
+  openInEditor: vi.fn(),
   copy: vi.fn(),
   toast: vi.fn(),
   canRead: true,
   canPreview: true,
+  canOperateHost: false,
+  remoteOpen: { state: { mode: "local-exec" }, isResolved: true },
   httpBaseUrl: "http://localhost:3773",
   actions: undefined as
     | ReturnType<typeof import("./useBrowserFileActions").useBrowserFileActions>
@@ -23,17 +26,29 @@ const state = vi.hoisted(() => ({
 vi.mock("~/state/session", () => ({
   usePreparedConnection: () => ({ _tag: "Some", value: { httpBaseUrl: state.httpBaseUrl } }),
   useEnvironmentScope: (_: unknown, scope: string) =>
-    scope === AuthPreviewOperateScope ? state.canPreview : state.canRead,
+    scope === AuthPreviewOperateScope
+      ? state.canPreview
+      : scope === AuthOrchestrationOperateScope
+        ? state.canOperateHost
+        : state.canRead,
   readEnvironmentScope: (_: unknown, scope: string) =>
-    scope === AuthPreviewOperateScope ? state.canPreview : state.canRead,
+    scope === AuthPreviewOperateScope
+      ? state.canPreview
+      : scope === AuthOrchestrationOperateScope
+        ? state.canOperateHost
+        : state.canRead,
 }));
 vi.mock("~/assets/assetUrls", async () => ({
   resolveAssetUrl: (await import("@t3tools/client-runtime/state/assets")).resolveAssetUrl,
 }));
 vi.mock("~/state/assets", () => ({ assetEnvironment: { createUrl: "createUrl" } }));
 vi.mock("~/state/preview", () => ({ previewEnvironment: { open: "open" } }));
+vi.mock("~/state/shell", () => ({ shellEnvironment: { openInEditor: "openInEditor" } }));
+vi.mock("~/remoteOpen", () => ({ useRemoteOpenResolution: () => state.remoteOpen }));
 vi.mock("~/state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => state.createUrl }));
-vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
+vi.mock("~/state/use-atom-command", () => ({
+  useAtomCommand: (command: unknown) => (command === "openInEditor" ? state.openInEditor : vi.fn()),
+}));
 vi.mock("~/browser/previewRuntime", () => ({ isPreviewAvailableFor: () => true }));
 vi.mock("~/browser/openFileInPreview", () => ({ openUrlInPreview: state.openIntegrated }));
 vi.mock("~/hooks/useCopyToClipboard", () => ({ writeTextToClipboard: state.copy }));
@@ -63,12 +78,15 @@ function setup() {
   state.httpBaseUrl = "http://localhost:3773";
   state.canRead = true;
   state.canPreview = true;
+  state.canOperateHost = false;
+  state.remoteOpen = { state: { mode: "local-exec" }, isResolved: true };
   state.actions = undefined;
   state.createUrl
     .mockReset()
     .mockResolvedValue(AsyncResult.success({ relativeUrl: "/api/assets/token/report.html" }));
   state.openIntegrated.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.openExternal.mockReset().mockResolvedValue(undefined);
+  state.openInEditor.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.copy.mockReset().mockResolvedValue(undefined);
   state.toast.mockReset();
   // The desktop shell opens URLs through openExternal; tests without it act as a web client.
@@ -103,6 +121,23 @@ it("opens externally without needing permission to operate the T3 browser", asyn
   await actions().activate("report.html", "external");
   expect(state.openExternal).toHaveBeenCalledWith(assetUrl);
   expect(state.openIntegrated).not.toHaveBeenCalled();
+});
+
+it("opens a local file directly instead of minting an expiring browser URL", async () => {
+  using _setup = setup();
+  state.canOperateHost = true;
+  using _web = stubGlobal("desktopBridge", undefined);
+  using open = vi.spyOn(window, "open");
+  await using _screen = await renderHarness();
+  await actions().activate("report.html", "external");
+  expect(state.openInEditor).toHaveBeenCalledExactlyOnceWith({
+    environmentId: threadRef.environmentId,
+    input: { cwd: "/work/report.html", editor: "file-manager", reveal: false },
+  });
+  expect(state.createUrl).not.toHaveBeenCalled();
+  expect(state.openExternal).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+  expect(state.toast).not.toHaveBeenCalled();
 });
 
 it("copies a usable browser URL without opening a browser", async () => {
@@ -142,9 +177,13 @@ it("can open a draft workspace file externally before a thread exists", async ()
 
 it("uses the owning environment origin for a remote HTML file", async () => {
   using _setup = setup();
+  state.canOperateHost = true;
+  state.remoteOpen = { state: { mode: "remote-unavailable" }, isResolved: true };
   state.httpBaseUrl = "https://remote.example.test/t3/";
   await using _screen = await renderHarness();
   await actions().activate("report.html", "external");
+  expect(state.createUrl).toHaveBeenCalled();
+  expect(state.openInEditor).not.toHaveBeenCalled();
   expect(state.openExternal).toHaveBeenCalledWith(
     "https://remote.example.test/api/assets/token/report.html",
   );

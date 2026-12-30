@@ -136,6 +136,8 @@ const AssetClaimsSchema = Schema.Union([
     baseRelativePath: Schema.String,
     /** The opened page, which the files it requests are tracked under; absent on older URLs. */
     entryFileName: Schema.optionalKey(Schema.String),
+    /** The thread the URL was requested from; expired URLs stay readable while it is unsettled. */
+    threadId: Schema.optionalKey(ThreadId),
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -143,6 +145,7 @@ const AssetClaimsSchema = Schema.Union([
     kind: Schema.Literal("workspace-file-exact"),
     workspaceRoot: Schema.String,
     relativePath: Schema.String,
+    threadId: Schema.optionalKey(ThreadId),
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -152,6 +155,7 @@ const AssetClaimsSchema = Schema.Union([
     download: Schema.optionalKey(Schema.Boolean),
     device: Schema.String,
     inode: Schema.String,
+    threadId: Schema.optionalKey(ThreadId),
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -991,6 +995,18 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
     }
   }
 
+  const threadId =
+    input.resource._tag === "workspace-file" || input.resource._tag === "media-file"
+      ? input.resource.threadId
+      : undefined;
+  if (
+    threadId !== undefined &&
+    (claims.kind === "workspace-file" ||
+      claims.kind === "workspace-file-exact" ||
+      claims.kind === "media-file-exact")
+  ) {
+    claims = { ...claims, threadId };
+  }
   if (claims.kind === "project-favicon" || claims.kind === "project-favicon-external") {
     const issuedAt = yield* Clock.currentTimeMillis;
     expiresAt =
@@ -1047,7 +1063,26 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
   if (!verified) return null;
 
   const claims = decodeClaims(encodedPayload);
-  if (!claims || claims.expiresAt <= (yield* Clock.currentTimeMillis)) return null;
+  if (!claims) return null;
+  if (claims.expiresAt <= (yield* Clock.currentTimeMillis)) {
+    const threadId =
+      claims.kind === "workspace-file" ||
+      claims.kind === "workspace-file-exact" ||
+      claims.kind === "media-file-exact"
+        ? claims.threadId
+        : undefined;
+    if (threadId === undefined) return null;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const thread = yield* orchestrator.getThreadShell(threadId).pipe(
+      Effect.tapError((cause) =>
+        Effect.logError("Failed to inspect asset thread.", { threadId, cause }),
+      ),
+      Effect.orElseSucceed(() => null),
+    );
+    if (thread === null || thread.settledOverride === "settled" || thread.settledAt !== null) {
+      return null;
+    }
+  }
 
   if (claims.kind === "attachment") {
     const config = yield* ServerConfig.ServerConfig;

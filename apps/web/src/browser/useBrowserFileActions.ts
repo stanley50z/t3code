@@ -1,6 +1,10 @@
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AuthFilesystemReadScope, AuthPreviewOperateScope } from "@t3tools/contracts/auth";
+import {
+  AuthFilesystemReadScope,
+  AuthOrchestrationOperateScope,
+  AuthPreviewOperateScope,
+} from "@t3tools/contracts/auth";
 import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
@@ -12,9 +16,11 @@ import { openUrlInPreview } from "~/browser/openFileInPreview";
 import { toastManager } from "~/components/ui/toast";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { readLocalApi } from "~/localApi";
+import { useRemoteOpenResolution } from "~/remoteOpen";
 import { assetEnvironment } from "~/state/assets";
 import { previewEnvironment } from "~/state/preview";
 import { readEnvironmentScope, useEnvironmentScope, usePreparedConnection } from "~/state/session";
+import { shellEnvironment } from "~/state/shell";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
@@ -30,12 +36,15 @@ export function useBrowserFileActions(
   const m = useMessages();
   const connection = usePreparedConnection(environmentId);
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const canOperateHost = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
+  const remoteOpen = useRemoteOpenResolution(environmentId);
   const createUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
     reportFailure: false,
     refresh: true,
   });
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
+  const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const canOpen =
     canReadFiles &&
     environmentId !== null &&
@@ -85,15 +94,35 @@ export function useBrowserFileActions(
       ) {
         throw new Error(m(msg("File access is unavailable.")));
       }
+      const openLocal =
+        action === "external" &&
+        workspaceRoot !== undefined &&
+        canOperateHost &&
+        remoteOpen.isResolved &&
+        remoteOpen.state.mode === "local-exec" &&
+        readEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+      // A local file opens through the host's default app, so it needs no browser tab.
       // Reserve a tab during the gesture, before asynchronous URL signing loses user activation.
-      if (action === "external" && !window.desktopBridge) {
+      if (action === "external" && !openLocal && !window.desktopBridge) {
         tab = window.open("about:blank", "_blank");
         if (tab) tab.opener = null;
       }
       if (action === "integrated" && !canOpenIntegrated)
         throw new Error(m(msg("The T3 browser is unavailable.")));
-      if (action === "external" && !window.desktopBridge && !tab)
+      if (action === "external" && !openLocal && !window.desktopBridge && !tab)
         throw new Error(m(msg("Allow pop-ups to open this file in a browser tab.")));
+      if (openLocal) {
+        const result = await openInEditor({
+          environmentId,
+          input: {
+            cwd: resolvePathLinkTarget(filePath, workspaceRoot),
+            editor: "file-manager",
+            reveal: false,
+          },
+        });
+        if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+        return;
+      }
       const url = await getUrl(filePath);
       if (
         !readEnvironmentScope(environmentId, AuthFilesystemReadScope) ||

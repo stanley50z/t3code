@@ -1142,6 +1142,63 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("keeps a thread's expired signed asset URLs readable until the thread settles", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-asset-unsettled-workspace-" });
+      const outside = yield* fs.makeTempDirectoryScoped({ prefix: "t3-asset-unsettled-media-" });
+      const workspaceHtml = path.join(root, "report.html");
+      const mediaHtml = path.join(outside, "report.html");
+      yield* fs.writeFileString(workspaceHtml, "<h1>Workspace</h1>");
+      yield* fs.writeFileString(mediaHtml, "<h1>Outside</h1>");
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("thread:asset-unsettled");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("asset-access:unsettled:create"),
+        threadId,
+        projectId: ProjectId.make("project:asset-access"),
+        title: "Asset expiry",
+        modelSelection: { instanceId: codexInstanceId, model: "gpt-5.1-codex" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+
+      const issuedWorkspace = yield* issueAssetUrl({
+        resource: { _tag: "workspace-file", threadId, path: workspaceHtml },
+        workspaceRoot: root,
+      });
+      const issuedMedia = yield* issueAssetUrl({
+        resource: { _tag: "media-file", threadId, path: mediaHtml },
+        workspaceRoot: root,
+      });
+      const split = (relativeUrl: string) => {
+        const suffix = relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
+        const separator = suffix.indexOf("/");
+        return [suffix.slice(0, separator), suffix.slice(separator + 1)] as const;
+      };
+      const [workspaceToken, workspaceName] = split(issuedWorkspace.relativeUrl);
+      const [mediaToken, mediaName] = split(issuedMedia.relativeUrl);
+
+      yield* TestClock.adjust("1 hour");
+      expect(yield* resolveAsset(workspaceToken, workspaceName)).toMatchObject({ kind: "file" });
+      expect(yield* resolveAsset(mediaToken, mediaName)).toMatchObject({ kind: "file" });
+
+      yield* orchestrator.dispatch({
+        type: "thread.settle",
+        commandId: CommandId.make("asset-access:unsettled:settle"),
+        threadId,
+      });
+      expect(yield* resolveAsset(workspaceToken, workspaceName)).toBeNull();
+      expect(yield* resolveAsset(mediaToken, mediaName)).toBeNull();
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("moves an HTML preview's revision only for the page and the files it requested", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

@@ -76,4 +76,4 @@ In **Settings → Voice → Read aloud**, choose a device voice, download a mode
 
 ## HTML file links
 
-On web and desktop, clicking an HTML file in Files or an HTML file link in chat opens it in T3's browser. Ctrl+click (Cmd+click on macOS) opens it in your normal browser instead (a new tab on web). Right-click the file or link to choose a browser or copy its browser URL. A link to a specific line opens the source in the file viewer.
+On web and desktop, clicking an HTML file in Files or an HTML file link in chat opens it in T3's browser. Ctrl+click (Cmd+click on macOS) opens it in your normal browser instead (a new tab on web). Right-click the file or link to choose a browser or copy its browser URL. When the environment runs on the same machine, **Open in browser** hands the file directly to your default app. A file on a remote environment opens through a signed link that stays valid while its thread is unsettled. A link to a specific line opens the source in the file viewer.
