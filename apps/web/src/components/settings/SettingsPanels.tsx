@@ -1499,7 +1499,7 @@ export function ChatSettingsPanel() {
         />
         <SettingsRow
           {...setting("composer-quick-phrases")}
-          description={gt`Buttons above the composer that send a phrase in one click. One phrase per line.`}
+          description={gt`Show buttons above the composer to insert saved phrases at the cursor without sending. Enter one phrase per line.`}
           resetAction={
             !Equal.equals(
               settings.composerQuickPhrases,

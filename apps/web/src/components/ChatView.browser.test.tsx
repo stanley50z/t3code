@@ -773,6 +773,27 @@ it("a send leaves a queued message alone that was opened for an edit before it e
   );
 });
 
+it("quick phrases insert at the cursor or replace the selection without sending", async () => {
+  const thread = threadWithHistory("quick-phrases", 1);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const editor = page.getByTestId("composer-editor");
+  const phrase = page.getByRole("button", { name: "yes, continue", exact: true });
+  await editor.click();
+  await insertText("Say .");
+  await userEvent.keyboard("{ArrowLeft}");
+  await phrase.click();
+  await expect.element(editor).toHaveTextContent("Say yes, continue.");
+  await expect.element(editor).toHaveFocus();
+  await insertText(" please");
+  expect(editor.element().textContent).toBe("Say yes, continue please.");
+
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await phrase.click();
+  expect(editor.element().textContent).toBe("yes, continue");
+  expect(dispatchedCommands().map((command) => command.type)).not.toContain("message.dispatch");
+});
+
 it("HTML choices replace the draft selection, leave a space and undo separately from comments", async () => {
   await page.viewport(1440, 900);
   const history = threadWithHistory("html-choices", 1);

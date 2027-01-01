@@ -314,7 +314,6 @@ import {
   type ComposerStopHandle,
 } from "./ComposerPrimaryActions";
 import { ComposerQuickPhrases } from "./ComposerQuickPhrases";
-import { quickPhraseSuffix } from "./QuickPhrases.logic";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
@@ -3954,11 +3953,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   };
   const insertComposerTextStable = useStableCallback(insertComposerText);
-  const sendQuickPhrase = (phrase: string) => {
-    if (insertComposerText(quickPhraseSuffix(promptRef.current, phrase), "end")) submitComposer();
-  };
-  const sendQuickPhraseStable = useStableCallback(sendQuickPhrase);
-  // A send during an approval or question would answer it, so the row hides then.
+  const insertQuickPhrase = useStableCallback((phrase: string) => {
+    const { start, end } = readLiveComposerSelection();
+    applyPromptReplacement(start, end, phrase);
+  });
   const showQuickPhrases =
     settings.composerQuickPhrases.length > 0 &&
     routeKind === "server" &&
@@ -5382,8 +5380,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       {showQuickPhrases ? (
         <ComposerQuickPhrases
           phrases={settings.composerQuickPhrases}
-          disabled={isSendDisabled || noProviderAvailable}
-          onSend={sendQuickPhraseStable}
+          disabled={!canInsertComposerText}
+          onInsert={insertQuickPhrase}
         />
       ) : null}
       <ComposerBanner.Dock>

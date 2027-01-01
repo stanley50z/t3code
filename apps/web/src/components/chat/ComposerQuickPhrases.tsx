@@ -2,15 +2,15 @@ import { memo } from "react";
 
 import { Button } from "../ui/button";
 
-/** The row above the composer; each button sends its phrase as a message. */
+/** Inserts a saved phrase while keeping the composer's selection on pointer down. */
 export const ComposerQuickPhrases = memo(function ComposerQuickPhrases({
   phrases,
   disabled,
-  onSend,
+  onInsert,
 }: {
   phrases: ReadonlyArray<string>;
   disabled: boolean;
-  onSend: (phrase: string) => void;
+  onInsert: (phrase: string) => void;
 }) {
   return (
     <div className="mb-2 flex flex-wrap gap-1.5" data-composer-quick-phrases="true">
@@ -24,7 +24,7 @@ export const ComposerQuickPhrases = memo(function ComposerQuickPhrases({
           title={phrase}
           disabled={disabled}
           onPointerDown={(event) => event.preventDefault()}
-          onClick={() => onSend(phrase)}
+          onClick={() => onInsert(phrase)}
         >
           <span className="truncate">{phrase}</span>
         </Button>

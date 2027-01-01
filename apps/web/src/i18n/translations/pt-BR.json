@@ -13267,10 +13267,10 @@
   "a60c0e6c4f585fe0": "Importar do t3.json",
   "db9af0e5e561e7cd": "Frases rápidas",
   "4f8393e47ed6e1ae": "Frases rápidas para citações",
-  "26a4498c6eef0f33": "Botões acima do editor que enviam uma frase com um clique. Uma frase por linha.",
+  "52037675cc6c30fc": "Mostra botões acima do campo de mensagem para inserir frases salvas na posição do cursor sem enviar. Digite uma frase por linha.",
   "6ad51d7d1bd36d25": "Redefinir frases rápidas para o padrão",
   "eae0fe092fb8f1ed": "Redefinir frases rápidas para citações para o padrão",
-  "0981a77d71d6728b": "botões um clique enviar resposta pronta modelo prompt trecho editor buttons",
+  "80974a0689e8967c": "botões um clique inserir cursor resposta pronta predefinição prompt trecho campo de mensagem",
   "fc79436eee4854dd": "Botões exibidos sobre o texto selecionado do assistente que o citam com a frase como comentário. Uma frase por linha.",
   "77f24ffc1a81d099": "citação resposta comentário botões um clique pronto modelo citation quote seleção",
   "0ddc21983ff377c6": "Skills usados"

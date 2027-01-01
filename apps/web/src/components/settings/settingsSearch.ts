@@ -1052,7 +1052,9 @@ const SETTINGS_ROWS = [
     id: "composer-quick-phrases",
     title: msg("Quick phrases"),
     to: "/settings/chat",
-    searchTerms: [msg("buttons one click send canned reply preset prompt snippet composer")],
+    searchTerms: [
+      msg("buttons one click insert cursor canned reply preset prompt snippet composer"),
+    ],
   },
   {
     id: "citation-quick-phrases",
