@@ -794,6 +794,36 @@ it("quick phrases insert at the cursor or replace the selection without sending"
   expect(dispatchedCommands().map((command) => command.type)).not.toContain("message.dispatch");
 });
 
+it("quick phrases insert a named skill directly and leave the caret ready for instructions", async () => {
+  const thread = threadWithHistory("quick-skill", 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const skill = { name: "one-off", path: "/skills/one-off/SKILL.md", enabled: true };
+  using _environment = installFakeEnvironment([thread], {
+    providers: [{ ...CODEX_PROVIDER, skills: [skill, { ...skill, name: "off", enabled: false }] }],
+    acceptCommands: true,
+  });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`, () => {
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+      composerQuickPhrases: ["/skill:one-off", "/skill:off"],
+    });
+  });
+  const editor = page.getByTestId("composer-editor");
+  await page.getByRole("button", { name: "/skill:one-off", exact: true }).click();
+  await expect.element(editor).toHaveFocus();
+  await vi.waitFor(() => expect(readComposerDraftPrompt(threadRef)).toBe("$one-off "));
+  await expect.element(editor.getByText("one-off", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
+  await insertText("Fix this");
+  await vi.waitFor(() => expect(readComposerDraftPrompt(threadRef)).toBe("$one-off Fix this"));
+
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await page.getByRole("button", { name: "/skill:off", exact: true }).click();
+  await vi.waitFor(() => expect(readComposerDraftPrompt(threadRef)).toBe("/skill:off"));
+  expect(dispatchedCommands().map((command) => command.type)).not.toContain("message.dispatch");
+});
+
 it("HTML choices replace the draft selection, leave a space and undo separately from comments", async () => {
   await page.viewport(1440, 900);
   const history = threadWithHistory("html-choices", 1);

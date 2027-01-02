@@ -380,6 +380,7 @@ import {
 import type { AttachmentAddition } from "@t3tools/client-runtime/state/attachments";
 import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
 import {
+  isProviderSkillUserInvocable,
   providerSkillHasFile,
   providerSkillInstructions,
   resolveProviderSkillsForCwd,
@@ -3955,7 +3956,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const insertComposerTextStable = useStableCallback(insertComposerText);
   const insertQuickPhrase = useStableCallback((phrase: string) => {
     const { start, end } = readLiveComposerSelection();
-    applyPromptReplacement(start, end, phrase);
+    const skill = selectedProviderSkills.find(
+      (candidate) =>
+        phrase === `/skill:${candidate.name}` && isProviderSkillUserInvocable(candidate),
+    );
+    const prompt = promptRef.current;
+    const text = skill ? `${leadingBoundary(prompt, start)}$${skill.name} ` : phrase;
+    applyPromptReplacement(start, extendReplacementRangeForTrailingSpace(prompt, end, text), text);
   });
   const showQuickPhrases =
     settings.composerQuickPhrases.length > 0 &&
